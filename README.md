@@ -2,7 +2,7 @@
 
 **Prontuário de psicologia que mostra as sessões junto do ciclo menstrual, do humor e do sono da paciente. Funciona sem internet, com tudo cifrado no seu aparelho.**
 
-**[Baixar](#baixar-e-instalar)** · **[Endereço para o celular](#publicar-na-cloudflare-grátis-uns-15-minutos)** · [Telas](#telas) · [Sincronizar celular e computador](#usar-em-mais-de-um-aparelho) · [Proteção de dados](#proteção-de-dados-e-lgpd)
+**[Baixar](#baixar-e-instalar)** · **[Endereço para o celular](#endereço-do-app)** · [Telas](#telas) · [Sincronizar celular e computador](#usar-em-mais-de-um-aparelho) · [Proteção de dados](#proteção-de-dados-e-lgpd)
 
 ![Aba Ciclo e humor com a paciente de exemplo](docs/img/ciclo-e-humor.png)
 
@@ -48,11 +48,11 @@ Para psicólogas e psiquiatras que acompanham oscilações de humor ligadas ao c
 | **Windows** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o arquivo que termina em `-setup.exe` |
 | **Mac** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o arquivo `.dmg` |
 | **Linux** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.deb` (Ubuntu, Debian, Mint), o `.rpm` (Fedora) ou o `.AppImage` (qualquer um) |
-| **iPhone e iPad** | Pelo Safari, abrindo o **endereço da sua cópia** do app ([o que é](#o-que-é-o-endereço-do-app)) |
-| **Android** | Pelo Chrome, abrindo o **endereço da sua cópia** do app ([o que é](#o-que-é-o-endereço-do-app)), ou [baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.apk` ([em teste](#apk-do-android-em-teste)) |
+| **iPhone e iPad** | Pelo Safari, abrindo o [endereço da sua cópia do app](#endereço-do-app) |
+| **Android** | Pelo Chrome, abrindo o [endereço da sua cópia do app](#endereço-do-app), ou [baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.apk` ([em teste](#apk-do-android-em-teste)) |
 
 > [!IMPORTANT]
-> **No celular, você precisa de um endereço, e não é esta página do GitHub.** É o link da **sua cópia** do app, parecido com `https://prontuario-livre.seunome.workers.dev`. Essa cópia é publicada por você, de graça, na Cloudflare, em uns 15 minutos: [veja como](#publicar-na-cloudflare-grátis-uns-15-minutos).
+> **No celular, você precisa de um [endereço](#endereço-do-app), e não é esta página do GitHub.** É o link da **sua cópia** do app, parecido com `https://prontuario-livre.seunome.workers.dev`. Essa cópia é publicada por você, de graça, na Cloudflare, em uns 15 minutos: [veja como](#publicar-na-cloudflare-grátis-uns-15-minutos).
 
 Não precisa de loja nem de pagar Apple ou Google.
 
@@ -106,32 +106,22 @@ Se o AppImage não abrir no Ubuntu 22.04 ou mais novo: `sudo apt install libfuse
 
 ### No celular e no tablet
 
-No celular não há arquivo para baixar (só o [APK](#apk-do-android-em-teste) do Android, ainda em teste). O app se instala pelo navegador, a partir do **endereço do app**. Depois ele ganha ícone, abre em tela cheia e funciona sem internet.
+No celular não há arquivo para baixar (só o [APK](#apk-do-android-em-teste) do Android, ainda em teste). O app se instala pelo navegador, a partir do [endereço do app](#endereço-do-app): o link da sua cópia publicada, não esta página. Depois ele ganha ícone, abre em tela cheia e funciona sem internet.
 
-#### O que é o endereço do app
-
-É o link da **sua cópia** do Prontuário Livre na internet, parecido com `https://prontuario-livre.seunome.workers.dev`.
-
-- **Não é esta página do GitHub**, nem a página de downloads (Releases). O GitHub guarda o código e não abre o app no celular.
-- **Não existe um site oficial.** Cada profissional publica a própria cópia, de graça, na Cloudflare. Assim os dados sincronizados ficam na conta de quem atende, e não na de outra pessoa.
-- **Ainda não tem?** Siga o [guia para publicar na Cloudflare](#publicar-na-cloudflare-grátis-uns-15-minutos). Leva uns 15 minutos, é mais fácil no computador e só se faz uma vez.
-- **Publicou e esqueceu o endereço?** Entre em [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **prontuario-livre**. O endereço é o que termina em `.workers.dev`.
-- **Alguém publicou para você?** Peça o endereço a essa pessoa e leia a parte de [proteção de dados](#proteção-de-dados-e-lgpd).
-
-Com o endereço em mãos, mande para o seu celular (por e-mail ou WhatsApp para você) e siga os passos:
+Com o [endereço](#endereço-do-app) em mãos, mande para o seu celular (por e-mail ou WhatsApp para você) e siga os passos:
 
 **iPhone e iPad**
-1. Abra o endereço no **Safari**.
+1. Abra o [endereço](#endereço-do-app) no **Safari**.
 2. Toque em **Compartilhar** (no iOS 26, fica no menu **•••**) → **Adicionar à Tela de Início** → **Adicionar**.
 3. Abra sempre pelo ícone. O Safari guarda os dados separados do app instalado.
 
 **Android**
-1. Abra o endereço no **Chrome**.
+1. Abra o [endereço](#endereço-do-app) no **Chrome**.
 2. Toque em **⋮** → **Instalar app** (ou **Adicionar à tela inicial**).
 
 #### APK do Android (em teste)
 
-Funciona sem o endereço do app. Baixe o `.apk` em [Releases](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest), abra o arquivo e permita instalar de fontes desconhecidas quando o Android pedir. Ainda não foi testado num celular de verdade. Os arquivos (backup, recibos, planilhas) são salvos pela janela "Salvar como" do Android; se isso, gerar PDF ou ler o QR de pareamento não funcionar, use o app pelo Chrome.
+Funciona sem o [endereço do app](#endereço-do-app). Baixe o `.apk` em [Releases](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest), abra o arquivo e permita instalar de fontes desconhecidas quando o Android pedir. Ainda não foi testado num celular de verdade. Os arquivos (backup, recibos, planilhas) são salvos pela janela "Salvar como" do Android; se isso, gerar PDF ou ler o QR de pareamento não funcionar, use o app pelo Chrome.
 
 #### Outras formas de instalar
 
@@ -140,7 +130,7 @@ Funciona sem o endereço do app. Baixe o `.apk` em [Releases](https://github.com
 
 Atualiza sozinho quando a sua cópia publicada é atualizada.
 
-- **Chrome ou Edge:** abra o endereço e clique no ícone de instalar no fim da barra de endereço (ou procure **Instalar** no menu **⋮**).
+- **Chrome ou Edge:** abra o [endereço](#endereço-do-app) e clique no ícone de instalar no fim da barra de endereço (ou procure **Instalar** no menu **⋮**).
 - **Safari no Mac:** **Arquivo** → **Adicionar ao Dock**.
 
 </details>
@@ -164,17 +154,19 @@ Abra http://127.0.0.1:4173, crie uma senha e clique em **Criar paciente de exemp
 
 </details>
 
-## Usar em mais de um aparelho
+## Endereço do app
 
-Publicar a sua cópia do app na internet dá o **endereço do app**, que é o que o celular precisa para instalar. Também liga **o celular e o computador com os mesmos dados** e o **diário da paciente**.
+O **endereço do app** é o link da **sua cópia** do Prontuário Livre na internet, parecido com `https://prontuario-livre.seunome.workers.dev`. É por ele que o app se instala no iPhone e no Android, e é ele que deixa o celular e o computador com os mesmos dados.
 
-Quem usa só o programa no computador pode pular esta parte.
-
-O serviço que liga os aparelhos (o **relay**) só repassa blocos cifrados: não tem a chave e não lê nada.
+- **Não é esta página do GitHub**, nem a página de downloads (Releases). O GitHub guarda o código e não abre o app no celular.
+- **Não existe um site oficial.** Cada profissional publica a própria cópia, de graça, na Cloudflare, com o passo a passo abaixo. Assim os dados sincronizados ficam na conta de quem atende, e não na de outra pessoa.
+- **Publicou e esqueceu o endereço?** Entre em [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **prontuario-livre**. O endereço é o que termina em `.workers.dev`.
+- **Alguém publicou para você?** Peça o endereço a essa pessoa e leia a parte de [proteção de dados](#proteção-de-dados-e-lgpd).
+- **Só vai usar o programa no computador?** Não precisa de endereço: pode pular esta parte.
 
 ### Publicar na Cloudflare (grátis, uns 15 minutos)
 
-É assim que você ganha o **endereço do app** para o celular. Faça uma vez só, de preferência no computador. Não precisa saber programar nem abrir terminal.
+Faça uma vez só, de preferência no computador. Não precisa saber programar nem abrir terminal.
 
 Você vai criar duas contas grátis, **no seu nome** (de quem atende, veja [proteção de dados](#proteção-de-dados-e-lgpd)): o **GitHub** guarda a sua cópia do código e a **Cloudflare** põe essa cópia no ar.
 
@@ -238,9 +230,17 @@ Mais detalhes (Fly.io, Node direto, variáveis): [relay/README.md](relay/README.
 
 </details>
 
+## Usar em mais de um aparelho
+
+Com o [endereço do app](#endereço-do-app) publicado, o **celular e o computador ficam com os mesmos dados** e dá para usar o **diário da paciente**.
+
+Quem usa só o programa no computador pode pular esta parte.
+
+O serviço que liga os aparelhos (o **relay**) só repassa blocos cifrados: não tem a chave e não lê nada.
+
 ### Parear o celular e o computador
 
-1. Abra o app pelo seu endereço e crie o cofre. A sincronização liga sozinha.
+1. Abra o app pelo seu [endereço](#endereço-do-app) e crie o cofre. A sincronização liga sozinha.
 2. Em **Sincronização**, digite a senha e toque em **Mostrar QR code**.
 3. No outro aparelho, toque em **Parear com outro aparelho** → **Ler QR code com a câmera**.
 
