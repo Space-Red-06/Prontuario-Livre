@@ -2,7 +2,7 @@
 
 **Prontuário de psicologia que mostra as sessões junto do ciclo menstrual, do humor e do sono da paciente. Funciona sem internet, com tudo cifrado no seu aparelho.**
 
-**[Baixar](#baixar-e-instalar)** · [Telas](#telas) · [Usar no celular e no computador](#usar-em-mais-de-um-aparelho) · [Proteção de dados](#proteção-de-dados-e-lgpd)
+**[Baixar](#baixar-e-instalar)** · **[Endereço para o celular](#publicar-na-cloudflare-grátis-uns-15-minutos)** · [Telas](#telas) · [Sincronizar celular e computador](#usar-em-mais-de-um-aparelho) · [Proteção de dados](#proteção-de-dados-e-lgpd)
 
 ![Aba Ciclo e humor com a paciente de exemplo](docs/img/ciclo-e-humor.png)
 
@@ -48,8 +48,11 @@ Para psicólogas e psiquiatras que acompanham oscilações de humor ligadas ao c
 | **Windows** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o arquivo que termina em `-setup.exe` |
 | **Mac** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o arquivo `.dmg` |
 | **Linux** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.deb` (Ubuntu, Debian, Mint), o `.rpm` (Fedora) ou o `.AppImage` (qualquer um) |
-| **iPhone e iPad** | Pelo Safari, a partir do [endereço do app](#o-que-é-o-endereço-do-app) |
-| **Android** | Pelo Chrome, a partir do [endereço do app](#o-que-é-o-endereço-do-app), ou [baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.apk` ([em teste](#apk-do-android-em-teste)) |
+| **iPhone e iPad** | Pelo Safari, abrindo o **endereço da sua cópia** do app ([o que é](#o-que-é-o-endereço-do-app)) |
+| **Android** | Pelo Chrome, abrindo o **endereço da sua cópia** do app ([o que é](#o-que-é-o-endereço-do-app)), ou [baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.apk` ([em teste](#apk-do-android-em-teste)) |
+
+> [!IMPORTANT]
+> **No celular, você precisa de um endereço, e não é esta página do GitHub.** É o link da **sua cópia** do app, parecido com `https://prontuario-livre.seunome.workers.dev`. Essa cópia é publicada por você, de graça, na Cloudflare, em uns 15 minutos: [veja como](#publicar-na-cloudflare-grátis-uns-15-minutos).
 
 Não precisa de loja nem de pagar Apple ou Google.
 
@@ -103,7 +106,19 @@ Se o AppImage não abrir no Ubuntu 22.04 ou mais novo: `sudo apt install libfuse
 
 ### No celular e no tablet
 
-No celular, o app se instala pelo navegador, a partir do [endereço do app](#o-que-é-o-endereço-do-app). Depois ele ganha ícone, abre em tela cheia e funciona sem internet. No Android também existe o [APK](#apk-do-android-em-teste), ainda em teste.
+No celular não há arquivo para baixar (só o [APK](#apk-do-android-em-teste) do Android, ainda em teste). O app se instala pelo navegador, a partir do **endereço do app**. Depois ele ganha ícone, abre em tela cheia e funciona sem internet.
+
+#### O que é o endereço do app
+
+É o link da **sua cópia** do Prontuário Livre na internet, parecido com `https://prontuario-livre.seunome.workers.dev`.
+
+- **Não é esta página do GitHub**, nem a página de downloads (Releases). O GitHub guarda o código e não abre o app no celular.
+- **Não existe um site oficial.** Cada profissional publica a própria cópia, de graça, na Cloudflare. Assim os dados sincronizados ficam na conta de quem atende, e não na de outra pessoa.
+- **Ainda não tem?** Siga o [guia para publicar na Cloudflare](#publicar-na-cloudflare-grátis-uns-15-minutos). Leva uns 15 minutos, é mais fácil no computador e só se faz uma vez.
+- **Publicou e esqueceu o endereço?** Entre em [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **prontuario-livre**. O endereço é o que termina em `.workers.dev`.
+- **Alguém publicou para você?** Peça o endereço a essa pessoa e leia a parte de [proteção de dados](#proteção-de-dados-e-lgpd).
+
+Com o endereço em mãos, mande para o seu celular (por e-mail ou WhatsApp para você) e siga os passos:
 
 **iPhone e iPad**
 1. Abra o endereço no **Safari**.
@@ -118,13 +133,7 @@ No celular, o app se instala pelo navegador, a partir do [endereço do app](#o-q
 
 Funciona sem o endereço do app. Baixe o `.apk` em [Releases](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest), abra o arquivo e permita instalar de fontes desconhecidas quando o Android pedir. Ainda não foi testado num celular de verdade. Os arquivos (backup, recibos, planilhas) são salvos pela janela "Salvar como" do Android; se isso, gerar PDF ou ler o QR de pareamento não funcionar, use o app pelo Chrome.
 
-### O que é o endereço do app
-
-O Prontuário Livre não tem um site oficial. Cada profissional publica a **própria cópia**, de graça, e ganha um endereço como `https://prontuario-livre.seunome.workers.dev`. É ele que você abre no celular.
-
-- **Não tem ainda?** [Publique em 15 minutos](#usar-em-mais-de-um-aparelho).
-- **Esqueceu?** No painel da Cloudflare: **Workers & Pages** → **prontuario-livre**.
-- **Alguém publicou para você?** Peça o endereço e leia a parte de [proteção de dados](#proteção-de-dados-e-lgpd).
+#### Outras formas de instalar
 
 <details>
 <summary>Instalar pelo navegador no computador (em vez do instalador)</summary>
@@ -157,22 +166,28 @@ Abra http://127.0.0.1:4173, crie uma senha e clique em **Criar paciente de exemp
 
 ## Usar em mais de um aparelho
 
-Publique a sua cópia do app quando quiser **o celular e o computador com os mesmos dados**, ou o **diário da paciente**. Isso também dá o endereço para instalar no celular.
+Publicar a sua cópia do app na internet dá o **endereço do app**, que é o que o celular precisa para instalar. Também liga **o celular e o computador com os mesmos dados** e o **diário da paciente**.
 
-Quem usa só o computador pode pular esta parte.
+Quem usa só o programa no computador pode pular esta parte.
 
 O serviço que liga os aparelhos (o **relay**) só repassa blocos cifrados: não tem a chave e não lê nada.
 
 ### Publicar na Cloudflare (grátis, uns 15 minutos)
 
-Faça na conta de quem atende (veja [proteção de dados](#proteção-de-dados-e-lgpd)).
+É assim que você ganha o **endereço do app** para o celular. Faça uma vez só, de preferência no computador. Não precisa saber programar nem abrir terminal.
 
-1. **GitHub:** crie uma conta em [github.com/signup](https://github.com/signup). No topo desta página, clique em **Fork** → **Create fork**.
-2. **Cloudflare:** crie uma conta grátis em [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) e ative a verificação em duas etapas. Escolha o seu subdomínio `workers.dev` quando pedir.
-3. No painel, vá em **Workers & Pages** → **Create** → **Import a repository**, autorize o GitHub e escolha o seu fork. Deixe o nome **prontuario-livre** e clique em **Deploy**.
-4. Pronto: o endereço aparece no fim, como `https://prontuario-livre.seunome.workers.dev`. Instale no celular e no computador como em [Baixar e instalar](#baixar-e-instalar).
+Você vai criar duas contas grátis, **no seu nome** (de quem atende, veja [proteção de dados](#proteção-de-dados-e-lgpd)): o **GitHub** guarda a sua cópia do código e a **Cloudflare** põe essa cópia no ar.
 
-**Para atualizar:** no seu fork no GitHub, **Sync fork** → **Update branch**. A Cloudflare publica sozinha.
+1. **Conta no GitHub:** crie em [github.com/signup](https://github.com/signup) e entre nela.
+2. **Sua cópia do código:** volte a esta página e clique em **Fork** (no alto, à direita) → **Create fork**. Pronto: agora existe um `github.com/seu-usuario/Prontuario-Livre`, que é seu.
+3. **Conta na Cloudflare:** crie em [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) e ative a verificação em duas etapas. Se ela pedir um subdomínio `workers.dev`, escolha um nome curto: ele vai aparecer no endereço.
+4. **Pôr a cópia no ar:** no painel da Cloudflare, abra **Workers & Pages** → **Create application** → **Import a repository** (pode aparecer só **GitHub**). Autorize o GitHub, escolha o seu **Prontuario-Livre**, deixe o nome **prontuario-livre** e clique em **Deploy** (ou **Save and Deploy**). Não mude mais nada: o resto já vem configurado.
+5. **Espere alguns minutos.** Quando terminar, o endereço aparece na página do projeto, parecido com `https://prontuario-livre.seunome.workers.dev`. Abra para conferir: tem que aparecer a tela do Prontuário Livre com o botão **Criar cofre novo**.
+6. **Leve o endereço para o celular** (por e-mail ou WhatsApp para você) e instale como em [No celular e no tablet](#no-celular-e-no-tablet). Para ter os mesmos dados no computador, veja [Parear o celular e o computador](#parear-o-celular-e-o-computador).
+
+**Deu erro no passo 4?** A Cloudflare mostra o motivo na lista de deploys do projeto. Confira primeiro o nome: ele tem que ser exatamente `prontuario-livre`, igual ao do código; com outro nome, a publicação falha.
+
+**Para atualizar:** no seu fork no GitHub, **Sync fork** → **Update branch**. A Cloudflare publica sozinha, e o app no celular pega a versão nova quando abrir com internet (com o cofre aberto, aparece **Atualizar agora**).
 
 <details>
 <summary>Limites do plano grátis e ajustes opcionais</summary>
