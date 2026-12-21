@@ -302,9 +302,15 @@ export class Diario {
     return (await this.pendentes()) ? 'pendente' : 'enviado'
   }
 
-  /** Sai do diário: avisa a psicóloga (se der), e apaga tudo do aparelho. */
+  /**
+   * Sai do diário: avisa a psicóloga (se der), e apaga tudo do aparelho. Os dias que ainda não tinham saído
+   * não vão mais: o termo promete que o envio para na hora.
+   */
   async sair(): Promise<void> {
     if (!(await this.encerrado())) {
+      // Um envio em andamento já leu a fila: o aviso de saída posto agora ficaria de fora dele.
+      await this.enviando?.catch(() => undefined)
+      await this.aparelho.db.fila.where('id').notEqual(ID_CONSENTIMENTO).delete()
       await this.enfileirar(ID_SAIDA, { tipo: 'saida', em: new Date().toISOString() })
       await this.enviar().catch(() => undefined)
     }

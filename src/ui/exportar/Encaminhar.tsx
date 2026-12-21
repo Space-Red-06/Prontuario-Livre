@@ -17,9 +17,10 @@ import {
   type Finalidade,
   type Parte,
 } from '../../domain/relatorio'
-import { Campo, Secao, baixarArquivo } from '../comum'
+import { AvisoRascunho, Campo, Secao, baixarArquivo } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
 import { nomeExibido } from '../Pacientes'
+import { useEstadoComRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import { DocumentoVisual, Impressao } from './Impressao'
 import { imprimir, paginaHtml } from './imprimir'
@@ -45,6 +46,16 @@ const slugDe = (texto: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 
+interface TextosEncaminhar {
+  finalidade: Finalidade
+  partes: Parte[]
+  destinatario: string
+  motivo: string
+  analise: string
+  desde: string
+  ate: string
+}
+
 export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; paciente: Paciente }) {
   const cofre = useCofre()
   const profissional = useProfissional()
@@ -56,13 +67,18 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   const diario = useRegistros('diario', pacienteId)
   const documentos = useRegistros('documento', pacienteId)
 
-  const [finalidade, setFinalidade] = useState<Finalidade>('psiquiatra')
-  const [partes, setPartes] = useState<Parte[]>(PARTES_POR_FINALIDADE.psiquiatra)
-  const [destinatario, setDestinatario] = useState('')
-  const [motivo, setMotivo] = useState('')
-  const [analise, setAnalise] = useState('')
-  const [desde, setDesde] = useState('')
-  const [ate, setAte] = useState('')
+  // As correções feitas direto na prévia não entram no rascunho, só os campos.
+  const [textos, guardarTextos, recuperado] = useEstadoComRascunho<TextosEncaminhar>(`encaminhar|${pacienteId}`, () => ({
+    finalidade: 'psiquiatra',
+    partes: PARTES_POR_FINALIDADE.psiquiatra,
+    destinatario: '',
+    motivo: '',
+    analise: '',
+    desde: '',
+    ate: '',
+  }))
+  const { finalidade, partes, destinatario, motivo, analise, desde, ate } = textos
+  const mudar = (parte: Partial<TextosEncaminhar>) => guardarTextos({ ...textos, ...parte })
   const [sigilo, setSigilo] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   // Depois da primeira correção na prévia, o documento fica congelado e as opções travam: refazer a prévia
@@ -83,12 +99,9 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   const slug = slugDe(nome)
   const liberado = finalidade === 'paciente' || sigilo
 
-  const trocarFinalidade = (f: Finalidade) => {
-    setFinalidade(f)
-    setPartes(PARTES_POR_FINALIDADE[f])
-  }
+  const trocarFinalidade = (f: Finalidade) => mudar({ finalidade: f, partes: PARTES_POR_FINALIDADE[f] })
 
-  const alternarParte = (p: Parte) => setPartes((atual) => (atual.includes(p) ? atual.filter((x) => x !== p) : [...atual, p]))
+  const alternarParte = (p: Parte) => mudar({ partes: partes.includes(p) ? partes.filter((x) => x !== p) : [...partes, p] })
 
   const opcoes = {
     finalidade,
@@ -148,8 +161,9 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
 
   async function baixarHtml() {
     const html = sanitizarHtml(previaRef.current?.innerHTML ?? '')
-    baixarArquivo(`${slug}-${hoje}.html`, paginaHtml(doc.titulo, html), 'text/html;charset=utf-8')
-    await registrarCopia(previaRef.current?.innerText ?? '')
+    const texto = previaRef.current?.innerText ?? ''
+    if (!(await baixarArquivo(`${slug}-${hoje}.html`, paginaHtml(doc.titulo, html), 'text/html;charset=utf-8'))) return
+    await registrarCopia(texto)
   }
 
   async function copiarTexto() {
@@ -182,7 +196,8 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
         .map((i) => i.dados as Registro),
     )
     const json = await criarTransferencia({ paciente, registros }, senha)
-    baixarArquivo(`transferencia-${slug}.prontuario`, json, 'application/json')
+    // Sem o nome da paciente: o arquivo é cifrado, mas o nome dele aparece no e-mail e na nuvem.
+    if (!(await baixarArquivo(`transferencia-${hoje}.prontuario`, json, 'application/json'))) return
     const registro: DocumentoEmitido = {
       tipo: 'documento',
       pacienteId,
@@ -205,6 +220,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
         <h2>Encaminhar ou exportar</h2>
       </header>
 
+      {recuperado && <AvisoRascunho />}
       {congelado && (
         <div className="encaminhar-aviso encaminhar-travado" role="status">
           <p>Você corrigiu o texto da prévia, então as opções ficam travadas para não apagar as correções.</p>
@@ -229,23 +245,23 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
         <Secao titulo="Dados do documento">
           <div className="form-documento">
             <Campo rotulo="Destinatário">
-              <input value={destinatario} placeholder={PLACEHOLDER_DESTINATARIO[finalidade]} onChange={(e) => setDestinatario(e.target.value)} />
+              <input value={destinatario} placeholder={PLACEHOLDER_DESTINATARIO[finalidade]} onChange={(e) => mudar({ destinatario: e.target.value })} />
             </Campo>
             <Campo rotulo={finalidade === 'paciente' ? 'Finalidade (opcional)' : 'Motivo do encaminhamento'}>
-              <textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <textarea rows={2} value={motivo} onChange={(e) => mudar({ motivo: e.target.value })} />
             </Campo>
             <Campo
               rotulo="Análise e síntese do caso"
               dica="Escreva com suas palavras o que o destinatário precisa saber, só o necessário para a finalidade (Código de Ética, arts. 6º e 12)."
             >
-              <textarea rows={6} value={analise} onChange={(e) => setAnalise(e.target.value)} />
+              <textarea rows={6} value={analise} onChange={(e) => mudar({ analise: e.target.value })} />
             </Campo>
             <div className="linha">
               <Campo rotulo="Sessões de" dica="Em branco: todo o acompanhamento">
-                <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+                <input type="date" value={desde} onChange={(e) => mudar({ desde: e.target.value })} />
               </Campo>
               <Campo rotulo="até">
-                <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
+                <input type="date" value={ate} onChange={(e) => mudar({ ate: e.target.value })} />
               </Campo>
             </div>
           </div>
@@ -331,7 +347,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
               Baixar arquivo de transferência
             </button>
           </div>
-          <p className="nota txt-fraco">Depois da transferência, o seu prontuário continua guardado por 5 anos (Res. CFP 01/2009).</p>
+          <p className="nota txt-fraco">Depois da transferência, continue guardando o seu prontuário: o prazo é de 20 anos a partir do último registro (Lei 13.787/2018).</p>
         </Secao>
       )}
 

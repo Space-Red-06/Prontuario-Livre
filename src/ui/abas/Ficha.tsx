@@ -9,6 +9,7 @@ import { TIPOS_DA_PACIENTE, type Alerta, type Alergia, type Menstrua, type Pacie
 import { CamposCiclo, CampoGenero, CampoPronomes } from '../CamposCadastro'
 import { lerPronomes } from '../pronomes'
 import { Campo, Dia, lerFormulario, Secao, Vazio } from '../comum'
+import { encerrarConvitesDaPaciente } from '../../sync/caixas'
 import { useCofre, useRegistros } from '../contexto'
 import { ir } from '../rotas'
 import { Documentos } from '../documentos/Documentos'
@@ -316,7 +317,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               Encerrado em <Dia dia={paciente.encerramento.data} />: {paciente.encerramento.motivo}
               {paciente.encerramento.encaminhamento && ` · Encaminhamento: ${paciente.encerramento.encaminhamento}`}
             </p>
-            <p className="txt-fraco nota">O prontuário fica guardado por pelo menos 5 anos a partir do encerramento.</p>
+            <p className="txt-fraco nota">O prontuário fica guardado. O prazo de guarda é de 20 anos a partir do último registro (Lei 13.787/2018).</p>
             <p className="nota">
               Para mandar um relatório ao novo profissional ou o arquivo de transferência ao novo psicólogo, use{' '}
               <button type="button" className="botao-link" onClick={() => ir(`/paciente/${pacienteId}/encaminhar`)}>
@@ -357,13 +358,24 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
 
       <Secao titulo="Excluir paciente">
         <p className="txt-fraco nota">
-          O CFP exige guardar o prontuário por pelo menos 5 anos. Use a exclusão só para registros criados por engano ou para a paciente de exemplo.
+          O prontuário deve ser guardado por 20 anos a partir do último registro (Lei 13.787/2018). Use a exclusão só para registros criados por engano ou para a paciente de exemplo.
         </p>
         <button
           type="button"
           className="botao-perigo"
           onClick={async () => {
             if (prompt(`Para excluir ${paciente.nome} e todos os registros dela, digite EXCLUIR`) !== 'EXCLUIR') return
+            try {
+              await encerrarConvitesDaPaciente(cofre, pacienteId)
+            } catch {
+              if (
+                !confirm(
+                  'Não deu para encerrar o diário no celular da paciente, porque o servidor não respondeu. Se excluir agora, o celular dela continua enviando registros que ninguém vai ler. Excluir mesmo assim?',
+                )
+              )
+                return
+            }
+            await cofre.apagarRascunhosDe(pacienteId)
             const tipos = TIPOS_DA_PACIENTE
             for (const t of tipos) for (const item of cofre.listar(t)) if (item.dados.pacienteId === pacienteId) await cofre.excluir(item.id)
             await cofre.excluir(pacienteId)

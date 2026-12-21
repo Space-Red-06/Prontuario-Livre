@@ -12,6 +12,7 @@ import { SyncContexto } from '../sincronizacaoAuto'
 import { EditorDocumento, type Emissao } from './EditorDocumento'
 import { DocumentoVisual } from '../exportar/Impressao'
 import { useProfissional } from '../financeiro/dados'
+import { chaveDoDocumento } from '../rascunho'
 import { PaginaTexto, useImpressao } from './impressao'
 import { PerfilProfissional } from './PerfilProfissional'
 import './documentos.css'
@@ -29,7 +30,8 @@ export function Documentos({ pacienteId, paciente }: { pacienteId: string; pacie
   const aplicacoes = useRegistros('escala', pacienteId).map((i) => i.dados)
   const emitidos = useRegistros('documento', pacienteId).sort((a, b) => (a.dados.data < b.dados.data ? 1 : a.dados.data > b.dados.data ? -1 : 0))
   const nuvem = !!useContext(SyncContexto)?.relay
-  const [modelo, setModelo] = useState<ModeloCFP | null>(null)
+  // Com um documento pela metade recuperado de um bloqueio, o editor já abre.
+  const [modelo, setModelo] = useState<ModeloCFP | null>(() => ORDEM.find((m) => cofre.rascunho(chaveDoDocumento(pacienteId, m))) ?? null)
   const [editarPerfil, setEditarPerfil] = useState(false)
   const { area, imprimirDoc } = useImpressao()
   const [aviso, setAviso] = useState<string | null>(null)
@@ -85,6 +87,7 @@ export function Documentos({ pacienteId, paciente }: { pacienteId: string; pacie
         <EditorDocumento
           key={modelo}
           modelo={modelo}
+          pacienteId={pacienteId}
           paciente={paciente}
           profissional={dados}
           faltasCarimbo={faltasCarimbo}

@@ -3,6 +3,7 @@
 
 import { estadoAtual, ROTULO_FASE } from './ciclo'
 import { diferencaDias, formatarDia, type DiaISO } from './datas'
+import { unificarDiario } from './diarioPaciente'
 import { detectarSinais, ROTULO_SINAL } from './humor'
 import { analisarPreMenstrual, ROTULO_DIMENSAO } from './premenstrual'
 import { ROTULO_SITUACAO, type Alergia, type Alerta, type Medicacao, type Menstruacao, type NivelRisco, type Paciente, type Profissional, type RegistroDiario, type Sessao } from './tipos'
@@ -158,6 +159,8 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
   const tem = (x: Parte) => op.partes.includes(x)
   const noPeriodo = (d: DiaISO) => (!op.desde || d >= op.desde) && (!op.ate || d <= op.ate)
   const sessoes = dados.sessoes.filter((s) => noPeriodo(s.data)).sort((a, b) => (a.data < b.data ? -1 : 1))
+  // Um registro por dia, como nos gráficos da tela: o da paciente vale e o da sessão completa o que faltar.
+  const diario = unificarDiario(dados.diario)
   const secoes: SecaoDoc[] = []
   const prof = dados.profissional
 
@@ -192,7 +195,7 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
       (freq && freq !== 'irregular' ? ` em frequência predominantemente ${freq}` : '') +
       `, na modalidade ${modalidades.size > 1 ? 'presencial e online' : modalidades.has('online') ? 'online' : 'presencial'}.`
     const blocos: BlocoDoc[] = [{ tipo: 'paragrafo', texto }]
-    if (p.acompanharCiclo || dados.diario.length) blocos.push({ tipo: 'paragrafo', texto: 'Foram usados registros diários de humor e sono e o acompanhamento do ciclo menstrual como apoio à observação clínica.' })
+    if (p.acompanharCiclo || diario.length) blocos.push({ tipo: 'paragrafo', texto: 'Foram usados registros diários de humor e sono e o acompanhamento do ciclo menstrual como apoio à observação clínica.' })
     secoes.push({ titulo: 'Procedimento', blocos })
   }
 
@@ -221,7 +224,7 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
     }
   }
   if (tem('sinais')) {
-    const sinais = detectarSinais(dados.diario.filter((d) => noPeriodo(d.data)), op.ate ?? hoje)
+    const sinais = detectarSinais(diario.filter((d) => noPeriodo(d.data)), op.ate ?? hoje)
     if (sinais.length) {
       analise.push({ tipo: 'campos', pares: [['Padrões nos registros diários (sinalização, não diagnóstico)', '']] })
       analise.push({ tipo: 'lista', itens: sinais.map((s) => `${ROTULO_SINAL[s.tipo]}: ${s.descricao} (${formatarDia(s.inicio)}${s.fim !== s.inicio ? ` a ${formatarDia(s.fim)}` : ''})`) })
@@ -235,7 +238,7 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
       itens.push(`Duração típica do ciclo: ${estado.estatistica.duracaoTipica} dias (${estado.estatistica.ciclosValidos} ciclos registrados).`)
       itens.push(`Na data deste relatório: dia ${estado.dia} do ciclo${estado.fase !== 'indeterminada' && !estado.hormonal ? `, fase ${ROTULO_FASE[estado.fase].toLowerCase()} estimada` : ''}.`)
     }
-    const pm = analisarPreMenstrual(dados.menstruacoes, dados.diario)
+    const pm = analisarPreMenstrual(dados.menstruacoes, diario)
     if (pm.padraoConsistente) itens.push(`Piora pré-menstrual consistente em ${pm.ciclosAlterados} de ${pm.ciclosAvaliaveis} ciclos avaliáveis (${pm.dimensoesAlteradas.map((d) => ROTULO_DIMENSAO[d].toLowerCase()).join(', ')}), pelos critérios adaptados do C-PASS. Sugere investigar TDPM ou exacerbação pré-menstrual.`)
     else if (pm.ciclosAvaliaveis) itens.push(`Sem padrão pré-menstrual consistente em ${pm.ciclosAvaliaveis} ciclos avaliáveis.`)
     if (itens.length) analise.push({ tipo: 'campos', pares: [['Ciclo menstrual', '']] }, { tipo: 'lista', itens })

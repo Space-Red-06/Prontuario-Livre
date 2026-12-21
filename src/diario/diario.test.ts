@@ -17,7 +17,7 @@ import { identidadeCaixa } from '../convite/cripto'
 import { chaveIdDoDia } from '../domain/diarioPaciente'
 import type { Paciente } from '../domain/tipos'
 import { configurarRelay, sincronizar } from '../sync/sincronizar'
-import { conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
+import { encerrarConvitesDaPaciente, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
 import { VERSAO_TERMO } from '../convite/termo'
 import { Aparelho, diasParaCsv, ErroPin } from './nucleo'
 import { diaAoVirar } from './util'
@@ -238,6 +238,29 @@ describe('diário da paciente de ponta a ponta', () => {
     expect(await aparelho.situacao()).toBe('sem-convite')
     await receberDiarios(cofre)
     expect(cofre.obter(convite.id, 'convite')?.dados.saidaEm).toBeTruthy()
+  })
+
+  it('ao sair, o que ainda não tinha sido enviado não vai', async () => {
+    const { cofre, pacienteId, convite, dados, aparelho } = await cenario()
+    const diario = await aparelho.aceitar(dados, null)
+    await diario.enviar()
+    await diario.salvarDia({ data: '2026-12-01', deprimido: 3, nota: 'mudei de ideia' })
+    await diario.sair()
+    await receberDiarios(cofre)
+    expect(cofre.obter(convite.id, 'convite')?.dados.saidaEm).toBeTruthy()
+    expect(cofre.listar('diario').filter((d) => d.dados.pacienteId === pacienteId)).toHaveLength(0)
+  })
+
+  it('excluir a paciente encerra o convite antes: o celular dela para de enviar', async () => {
+    const { cofre, pacienteId, dados, aparelho } = await cenario()
+    const diario = await aparelho.aceitar(dados, null)
+    await diario.enviar()
+    await encerrarConvitesDaPaciente(cofre, pacienteId)
+    await diario.salvarDia({ data: '2026-12-02', deprimido: 1 })
+    expect(await diario.enviar()).toBe('encerrado')
+    // Sem resposta do servidor, quem chama precisa saber (a Ficha pergunta se exclui mesmo assim).
+    const outro = await cenario()
+    await expect(encerrarConvitesDaPaciente(outro.cofre, outro.pacienteId, () => Promise.reject(new TypeError('Failed to fetch')))).rejects.toThrow()
   })
 
   it('guarda com PIN e recusa PIN errado; o histórico volta ao abrir', async () => {

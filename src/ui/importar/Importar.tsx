@@ -4,6 +4,7 @@
 import { useState, type ChangeEvent, type DragEvent } from 'react'
 import { abrirTransferencia, ehTransferencia, registrosParaNovoCofre, type ConteudoTransferencia } from '../../cofre/transferencia'
 import { SenhaIncorreta } from '../../cofre/cripto'
+import { interpretarMenstrua } from '../../domain/cadastro'
 import { hojeLocal } from '../../domain/datas'
 import { analisarTexto, blocosParaRegistros, juntarBlocos, lerMedicacao, nomeSugerido, problemaDoBloco, ROTULO_DESTINO, separarParagrafos, type Bloco, type Destino } from '../../domain/importacao'
 import type { NivelRisco } from '../../domain/tipos'
@@ -257,7 +258,9 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
     try {
       let pid = pacienteId
       if (usarNova) {
-        pid = await cofre.salvar({ tipo: 'paciente', nome: nomeNova.trim(), acompanharCiclo: true, situacaoReprodutiva: 'ciclando', status: 'ativa' })
+        // Só acompanha o ciclo quando as anotações trazem menstruação; senão, a Ficha pergunta.
+        const temMenstruacao = ativos.some((b) => b.destino === 'menstruacao')
+        pid = await cofre.salvar({ tipo: 'paciente', nome: nomeNova.trim(), status: 'ativa', ...interpretarMenstrua(temMenstruacao ? 'sim' : undefined, undefined) })
       } else if (!pacienteId) {
         pid = idExistente
       }
@@ -660,7 +663,7 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
       {etapa === 'feito' && resultado && (
         <>
           <p className="ok-texto">{resultado.texto}</p>
-          <p className="nota">O arquivo original não fica guardado no app. Guarde o papel ou o arquivo pelo prazo do prontuário (5 anos, Res. CFP 01/2009).</p>
+          <p className="nota">O arquivo original não fica guardado no app. Guarde o papel ou o arquivo pelo prazo do prontuário (20 anos, Lei 13.787/2018).</p>
           <div className="acoes">
             <button type="button" className="botao" onClick={() => ir(`/paciente/${resultado.pid}/sessoes`)}>
               Ver sessões

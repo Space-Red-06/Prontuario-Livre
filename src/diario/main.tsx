@@ -4,6 +4,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import '../ui/semHistorico'
 import './diario.css'
 
 // O service worker do site fica na raiz e cobre o diário (/diario/): os arquivos do diário vão no mesmo precache.

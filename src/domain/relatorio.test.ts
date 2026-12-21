@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { documentoEmTexto, montarRelatorio, PARTES_POR_FINALIDADE, type DadosRelatorio } from './relatorio'
-import type { Paciente, Sessao } from './tipos'
+import type { Paciente, RegistroDiario, Sessao } from './tipos'
 
 // Dados fictícios (o CPF é um exemplo clássico de tutorial de validação).
 const paciente: Paciente = {
@@ -53,5 +53,21 @@ describe('montarRelatorio', () => {
     const texto = documentoEmTexto(doc)
     expect(texto).toContain('Relato da segunda sessão')
     expect(texto).not.toContain('Relato da primeira sessão')
+  })
+
+  it('os sinais do relatório são os da tela: um registro por dia, com o da paciente e o da sessão juntos', () => {
+    const dia = (i: number) => `2026-03-0${i}`
+    const daPaciente: RegistroDiario[] = [1, 2, 3, 4, 5].map((i) => ({
+      tipo: 'diario',
+      pacienteId: 'p',
+      data: dia(i),
+      elevado: 3,
+      fonte: 'paciente',
+      origem: { convite: 'c', hlc: 'h', preenchidoEm: `${dia(i)}T12:00:00Z` },
+    }))
+    // Anotação da sessão só com o sono: sozinha, ela quebraria a sequência de dias com humor elevado.
+    const daSessao: RegistroDiario = { tipo: 'diario', pacienteId: 'p', data: dia(3), horasSono: 5, fonte: 'retrospectivo' }
+    const doc = montarRelatorio({ ...dados, diario: [...daPaciente, daSessao] }, { finalidade: 'psiquiatra', partes: ['sinais'], destinatario: '', motivo: '', analise: '' }, '2026-03-10')
+    expect(documentoEmTexto(doc)).toContain('hipomaníaco')
   })
 })

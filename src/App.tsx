@@ -46,8 +46,12 @@ export default function App() {
   }, [])
 
   // Tranca depois de 10 minutos sem toque nem tecla, ou 10 minutos escondido (ui/bloqueioAuto.ts).
-  // Com texto não salvo tranca do mesmo jeito: segurança vem antes.
-  useBloqueioAutomatico(cofre !== null, () => setCofre(null))
+  // Com texto não salvo tranca do mesmo jeito: ele fica num rascunho cifrado (ui/rascunho.ts).
+  const bloquear = () => {
+    cofre?.fechar()
+    setCofre(null)
+  }
+  useBloqueioAutomatico(cofre !== null, bloquear)
 
   // Cofre trancado é a hora de entrar uma versão nova que estava esperando (ui/atualizacao.ts).
   useEffect(() => {
@@ -89,7 +93,7 @@ export default function App() {
 
   return (
     <CofreContexto.Provider value={cofre}>
-      <Painel cofre={cofre} aoBloquear={() => setCofre(null)} />
+      <Painel cofre={cofre} aoBloquear={bloquear} />
     </CofreContexto.Provider>
   )
 }

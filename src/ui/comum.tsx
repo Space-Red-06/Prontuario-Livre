@@ -19,6 +19,15 @@ export function Vazio({ children }: { children: ReactNode }) {
   return <p className="vazio">{children}</p>
 }
 
+/** Texto que voltou de um rascunho (ui/rascunho.ts). `data-nao-salvo` faz as outras telas perguntarem antes de sair (ui/textoNaoSalvo.ts). */
+export function AvisoRascunho() {
+  return (
+    <p className="aviso-discreto" role="status" data-nao-salvo>
+      Recuperado do que você tinha escrito quando o app bloqueou ou fechou. Ainda não foi salvo.
+    </p>
+  )
+}
+
 export function Dia({ dia }: { dia?: string }) {
   return <>{dia ? formatarDia(dia) : '—'}</>
 }

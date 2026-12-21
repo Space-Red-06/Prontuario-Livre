@@ -214,7 +214,7 @@ export const REGRAS: Record<IdRegra, RegraAlerta> = {
     id: 'valproato-idade-fertil',
     titulo: 'Valproato em quem pode engravidar',
     gatilho:
-      'Valproato (ácido valproico, divalproato) em uso, situação reprodutiva diferente de menopausa e "não se aplica", e idade de 10 a 55 anos quando a data de nascimento existe. Importância alta sempre; texto próprio para gestante.',
+      'Valproato (ácido valproico, divalproato) em uso, situação reprodutiva diferente de menopausa e "não se aplica" (ou pergunta "Menstrua atualmente?" sem resposta), e idade de 10 a 55 anos quando a data de nascimento existe. Importância alta sempre; texto próprio para gestante.',
     fontes: [fonte.valproatoMhra, fonte.valproato2018],
   },
   'pos-parto-bipolar': {
@@ -281,8 +281,10 @@ export function avaliarAlertas({ paciente: p, medicacoes, suspensas, hoje, humor
   const situacao = p.situacaoReprodutiva
   const gestante = situacao === 'gestante'
   const posParto = emPosParto(p, hoje)
-  // Sem acompanhar o ciclo e com a situação no padrão, não sabemos se a pessoa pode engravidar.
-  const situacaoIncerta = !p.acompanharCiclo && situacao === 'ciclando'
+  // "Menstrua atualmente?" sem resposta grava "nao-se-aplica" (domain/cadastro.ts), mas ninguém disse isso.
+  const semResposta = p.menstrua === 'nao-informado'
+  // Sem acompanhar o ciclo e com a situação no padrão, ou sem resposta, não sabemos se a pessoa pode engravidar.
+  const situacaoIncerta = semResposta || (!p.acompanharCiclo && situacao === 'ciclando')
 
   // 1. Lamotrigina + anticoncepcional
   const lamo = nomes(medicacoes, TERMOS.lamotrigina)
@@ -312,7 +314,7 @@ export function avaliarAlertas({ paciente: p, medicacoes, suspensas, hoje, humor
   // 2. Valproato em quem pode engravidar
   const valp = nomes(medicacoes, TERMOS.valproato)
   const anos = idade(p.nascimento, hoje)
-  const podeEngravidar = situacao !== 'menopausa' && situacao !== 'nao-se-aplica' && (anos === null || (anos >= 10 && anos <= 55))
+  const podeEngravidar = situacao !== 'menopausa' && (situacao !== 'nao-se-aplica' || semResposta) && (anos === null || (anos >= 10 && anos <= 55))
   if (valp.length && podeEngravidar) {
     alertas.push({
       regra: REGRAS['valproato-idade-fertil'],
@@ -322,7 +324,11 @@ export function avaliarAlertas({ paciente: p, medicacoes, suspensas, hoje, humor
       texto: gestante
         ? 'Gestante em uso de valproato: cerca de 1 em cada 9 bebês expostos tem malformação e 3 a 4 em cada 10 crianças têm problemas de desenvolvimento. Levar a quem prescreve e ao obstetra com urgência. Não suspender por conta própria.'
         : `${situacaoIncerta ? 'Se a pessoa pode engravidar: o' : 'O'} valproato é contraindicado em quem pode engravidar, a menos que siga um programa de prevenção da gravidez (contracepção eficaz e revisão anual dos riscos com o especialista). Na gestação, cerca de 1 em cada 9 bebês expostos tem malformação e 3 a 4 em cada 10 crianças têm problemas de desenvolvimento. Vale confirmar com quem prescreve se o programa está sendo seguido. Não suspender por conta própria.`,
-      nota: situacaoIncerta ? 'A ficha não acompanha o ciclo. Se não se aplica, marque a situação reprodutiva como "Não se aplica".' : undefined,
+      nota: semResposta
+        ? 'A ficha está sem resposta em "Menstrua atualmente?". Se não se aplica, responda "Não" e escolha "Não se aplica".'
+        : situacaoIncerta
+          ? 'A ficha não acompanha o ciclo. Se não se aplica, marque a situação reprodutiva como "Não se aplica".'
+          : undefined,
     })
   }
 

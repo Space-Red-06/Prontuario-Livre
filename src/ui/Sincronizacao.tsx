@@ -8,7 +8,7 @@ import { DICA_SENHA_NOVA, problemaSenhaNova, SENHA_MINIMA } from '../cofre/senha
 import { formatarDia, hojeLocal } from '../domain/datas'
 import { descobrirRelay, enderecoDoSite, enderecoPublicoPadrao } from '../sync/descoberta'
 import { ERRO_RELAY_HTTP, relayPermitido } from '../sync/enderecoRelay'
-import { apagarCofreNoRelay, configurarRelay } from '../sync/sincronizar'
+import { apagarCofreNoRelay, configurarRelay, conferirCopiaNoRelay } from '../sync/sincronizar'
 import { criarLinkPareamento } from '../sync/pareamento'
 import { baixarArquivo, Campo, Secao } from './comum'
 import { useCofre } from './contexto'
@@ -40,7 +40,7 @@ export function Sincronizacao() {
   const [pendentes, setPendentes] = useState(0)
   const [ultimoBackup, setUltimoBackup] = useState(() => lerDatasBackup().ultimo)
   const [persistente, setPersistente] = useState<boolean | null>(null)
-  const [qr, setQr] = useState<{ imagem: string; link: string } | null>(null)
+  const [qr, setQr] = useState<{ imagem: string; link: string; semServidor: boolean } | null>(null)
   const [restante, setRestante] = useState(0)
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -169,7 +169,7 @@ export function Sincronizacao() {
                 <li>Os aparelhos continuam com todos os dados. Só a cópia do servidor some.</li>
                 <li>Neste aparelho, a sincronização é desligada.</li>
                 <li>
-                  Outro aparelho que continuar com a sincronização ligada volta a enviar as alterações dele para o servidor. Para o servidor ficar vazio, desligue a
+                  Outro aparelho que continuar com a sincronização ligada volta a enviar os dados para o servidor. Para o servidor ficar vazio, desligue a
                   sincronização nos outros aparelhos também.
                 </li>
               </ul>
@@ -224,7 +224,12 @@ export function Sincronizacao() {
                 const chave = await cofre.chaveParaPareamento(String(d.get('senha') ?? ''))
                 const link = criarLinkPareamento(base, chave, sync.relay ?? null)
                 const imagem = await QRCode.toDataURL(link, { errorCorrectionLevel: 'M', margin: 2, width: 320 })
-                setQr({ imagem, link })
+                const semServidor = !(await conferirCopiaNoRelay(cofre).then(
+                  () => true,
+                  () => false,
+                ))
+                void sync.sincronizarAgora()
+                setQr({ imagem, link, semServidor })
                 setErro(null)
               } catch (err) {
                 falhar(err)
@@ -245,6 +250,7 @@ export function Sincronizacao() {
             <p>No outro aparelho, abra o app, toque em "Parear com outro aparelho" e depois em "Ler QR code com a câmera". Some em {restante} s.</p>
             <p className="txt-fraco nota">Mostre só para o seu aparelho, longe de outras pessoas e de câmeras. Não tire print nem fotografe.</p>
             {!sync.relay && <p className="alerta-texto">Sem servidor de sincronização, o outro aparelho recebe a chave mas não os dados. Use o backup em arquivo para levar os dados.</p>}
+            {qr.semServidor && <p className="alerta-texto">Não deu para falar com o servidor agora. O outro aparelho só recebe os dados depois que este sincronizar.</p>}
             <details>
               <summary>Copiar link em vez de usar a câmera</summary>
               <p className="txt-fraco nota">O link é a chave do cofre. Cole direto no outro aparelho, sem mandar por mensagem, e-mail ou nuvem.</p>

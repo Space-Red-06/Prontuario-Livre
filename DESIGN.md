@@ -128,7 +128,7 @@ Tela **Aparência e acessibilidade** (rodapé, rota `/aparencia`, `src/ui/prefer
 - **Formulário de adicionar** (medicação, alergia, observação): recolhido atrás de "+ Adicionar …" quando a lista já tem itens.
 - **Seletor de nível 0 a 3:** 4 botões de largura igual e no mínimo 44 px, com rótulos Nada, Leve, Moderado e Grave.
 - **Chips de visão de gráfico:** rótulos curtos; abaixo de 400 px, uma linha com rolagem (seção 4.1).
-- **Aviso discreto** (`.aviso-discreto`, `.aviso-atualizacao`): uma linha em cinza com borda fina, sem cor de alerta, para lembrete de backup e versão nova do app. Nunca bloqueia a tela; sempre tem uma saída ("Lembrar daqui a 30 dias").
+- **Aviso discreto** (`.aviso-discreto`, `.aviso-atualizacao`): uma linha em cinza com borda fina, sem cor de alerta, para lembrete de backup e versão nova do app. Nunca bloqueia a tela; sempre tem uma saída ("Lembrar daqui a 30 dias"). Também marca o texto recuperado de um bloqueio (`AvisoRascunho`), no topo do formulário.
 - **Avisos sobre os dados:** curtos, em `.nota txt-fraco`, perto da ação de risco (QR de pareamento, convite do diário, exportações sem cifra, criação da senha). A lista completa fica em Sobre → Seus dados.
 - **Datas:** dd/mm dentro do ano corrente e dd/mm/aaaa fora dele. Intervalos como "10/10 a 13/10". Números com vírgula decimal.
 

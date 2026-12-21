@@ -30,7 +30,7 @@ function ordenar(r: Rascunho) {
   )
 }
 
-type EstadoEnvio = { tipo: 'nada' } | { tipo: 'salvando' } | { tipo: 'enviado' } | { tipo: 'pendente' } | { tipo: 'encerrado' } | { tipo: 'recusado'; motivo: string }
+type EstadoEnvio = { tipo: 'nada' } | { tipo: 'nao-salvo' } | { tipo: 'salvando' } | { tipo: 'enviado' } | { tipo: 'pendente' } | { tipo: 'encerrado' } | { tipo: 'recusado'; motivo: string }
 
 export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: string }) {
   const [hoje, setHoje] = useState<DiaISO>(hojeLocal)
@@ -96,7 +96,11 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
 
   async function salvar() {
     setEnvio({ tipo: 'salvando' })
-    await diario.salvarDia({ ...r, data })
+    try {
+      await diario.salvarDia({ ...r, data })
+    } catch {
+      return setEnvio({ tipo: 'nao-salvo' })
+    }
     setR(rascunhoDe(diario, data))
     try {
       const e = await diario.enviar()
@@ -116,6 +120,8 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
           ? 'Salvo no celular. Será enviado quando houver internet.'
           : envio.tipo === 'recusado'
             ? `Salvo no celular, mas o envio foi recusado: ${envio.motivo}.`
+            : envio.tipo === 'nao-salvo'
+            ? 'Não deu para salvar neste celular. Confira se há espaço livre e tente de novo.'
             : envio.tipo === 'encerrado'
             ? 'Salvo no celular. O convite foi encerrado e nada mais é enviado.'
             : sujo
@@ -126,7 +132,7 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
 
   const barra = (
     <div className="d-salvar">
-      <span className={`d-salvar-texto ${envio.tipo === 'pendente' || envio.tipo === 'recusado' ? 'd-pendente' : ''}`} role="status" aria-live="polite">
+      <span className={`d-salvar-texto ${envio.tipo === 'pendente' || envio.tipo === 'recusado' || envio.tipo === 'nao-salvo' ? 'd-pendente' : ''}`} role="status" aria-live="polite">
         {textoEstado}
       </span>
       <button type="button" className="d-botao" disabled={!sujo || envio.tipo === 'salvando'} onClick={() => void salvar()}>
