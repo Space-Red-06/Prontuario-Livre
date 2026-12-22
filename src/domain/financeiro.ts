@@ -392,13 +392,14 @@ export interface ItemRecibo {
 /**
  * Sessões pagas com data entre `de` e `ate`, para o recibo de reembolso do plano de saúde. Sessão de pacote
  * pago entra com o valor do pacote dividido pelo número de sessões (a última leva o resto dos centavos).
+ * Falta cobrada fica de fora: o recibo declara atendimento feito.
  */
 export function itensRecibo(sessoes: CobravelItem[], pacotes: Item<Pacote>[], de: DiaISO, ate: DiaISO): ItemRecibo[] {
   const situacao = calcularSituacao(sessoes, pacotes)
   const porId = new Map(pacotes.map((p) => [p.id, p.dados]))
   const out: ItemRecibo[] = []
   for (const s of sessoes) {
-    if (s.dados.data < de || s.dados.data > ate) continue
+    if (s.dados.tipo !== 'sessao' || s.dados.data < de || s.dados.data > ate) continue
     const e = situacao.porSessao.get(s.id)
     if (e?.tipo === 'pago' && e.valorCentavos) out.push({ data: s.dados.data, valorCentavos: e.valorCentavos })
     if (e?.tipo === 'pacote' && e.pagoEm) {

@@ -13,6 +13,7 @@ import { criarLinkPareamento } from '../sync/pareamento'
 import { baixarArquivo, Campo, Secao } from './comum'
 import { useCofre } from './contexto'
 import { lerDatasBackup, registrarBackup } from './datasBackup'
+import { ir } from './rotas'
 import { useSync } from './sincronizacaoAuto'
 
 const META_ENDERECO_APP = 'endereco-app'
@@ -32,6 +33,23 @@ function host(url: string): string {
   }
 }
 
+type LugarDoAviso = 'servidor' | 'apagar' | 'parear' | 'backup' | 'senha'
+interface Aviso {
+  onde: LugarDoAviso
+  texto: string
+  erro: boolean
+}
+
+/** Resultado de uma ação, junto do botão que a pediu: a tela é longa, e no topo ele ficaria fora da vista. */
+function ResultadoDaAcao({ aviso, onde }: { aviso: Aviso | null; onde: LugarDoAviso }) {
+  if (aviso?.onde !== onde) return null
+  return (
+    <p className={aviso.erro ? 'erro' : 'ok-texto'} role={aviso.erro ? 'alert' : 'status'}>
+      {aviso.texto}
+    </p>
+  )
+}
+
 export function Sincronizacao() {
   const cofre = useCofre()
   const sync = useSync()
@@ -42,8 +60,7 @@ export function Sincronizacao() {
   const [persistente, setPersistente] = useState<boolean | null>(null)
   const [qr, setQr] = useState<{ imagem: string; link: string; semServidor: boolean } | null>(null)
   const [restante, setRestante] = useState(0)
-  const [mensagem, setMensagem] = useState<string | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<Aviso | null>(null)
   const [apagandoServidor, setApagandoServidor] = useState<'pergunta' | 'apagando' | null>(null)
 
   useEffect(() => {
@@ -71,20 +88,18 @@ export function Sincronizacao() {
     return () => clearInterval(t)
   }, [qr])
 
-  const avisar = (texto: string) => {
-    setErro(null)
-    setMensagem(texto)
-  }
-  const falhar = (e: unknown) => {
-    setMensagem(null)
-    setErro(e instanceof SenhaIncorreta ? 'Senha incorreta.' : e instanceof Error ? e.message : String(e))
-  }
+  const avisar = (onde: LugarDoAviso, texto: string) => setAviso({ onde, texto, erro: false })
+  const falhar = (onde: LugarDoAviso, e: unknown) =>
+    setAviso({ onde, texto: e instanceof SenhaIncorreta ? 'Senha incorreta.' : e instanceof Error ? e.message : String(e), erro: true })
 
   return (
-    <div>
-      <h2>Sincronização e backup</h2>
-      {mensagem && <p className="ok-texto">{mensagem}</p>}
-      {erro && <p className="erro">{erro}</p>}
+    <div className="pagina-sincronizacao">
+      <p className="linha-voltar">
+        <button type="button" className="botao-link" onClick={() => ir('/')}>
+          ← Pacientes
+        </button>
+      </p>
+      <h1>Sincronização e backup</h1>
 
       <Secao titulo="Servidor de sincronização">
         <p className="txt-fraco nota">
@@ -106,7 +121,7 @@ export function Sincronizacao() {
           </button>
         </div>
         <p className="txt-fraco">
-          {sync.ultima ? `Última sincronização: ${new Date(sync.ultima).toLocaleString('pt-BR')}` : 'Ainda não sincronizou.'} · {pendentes} alteração(ões) aguardando envio
+          {sync.ultima ? `Última sincronização: ${new Date(sync.ultima).toLocaleString('pt-BR')}` : 'Ainda não sincronizou.'} · {pendentes === 1 ? '1 alteração aguardando envio' : `${pendentes} alterações aguardando envio`}
           {sync.erro && <span className="alerta-texto"> · Erro: {sync.erro}</span>}
         </p>
         <details>
@@ -119,7 +134,7 @@ export function Sincronizacao() {
                 if (!relay.trim()) {
                   await configurarRelay(cofre, null)
                   await sync.recarregar()
-                  avisar('Sincronização desligada.')
+                  avisar('servidor', 'Sincronização desligada.')
                   return
                 }
                 if (/^http:/i.test(relay.trim()) && !relayPermitido(relay)) throw new Error(ERRO_RELAY_HTTP)
@@ -137,9 +152,9 @@ export function Sincronizacao() {
                 setRelay(achado)
                 await sync.recarregar()
                 await sync.sincronizarAgora()
-                avisar(`Sincronizando por ${host(achado)}.`)
+                avisar('servidor', `Sincronizando por ${host(achado)}.`)
               } catch (err) {
-                falhar(err)
+                falhar('servidor', err)
               }
             }}
           >
@@ -148,6 +163,7 @@ export function Sincronizacao() {
             </Campo>
             <button className="botao-secundario">Salvar</button>
           </form>
+          <ResultadoDaAcao aviso={aviso} onde="servidor" />
         </details>
       </Secao>
 
@@ -187,13 +203,14 @@ export function Sincronizacao() {
                       const existia = await apagarCofreNoRelay(cofre)
                       await sync.recarregar()
                       avisar(
+                        'apagar',
                         existia
                           ? 'Dados apagados do servidor. A sincronização foi desligada neste aparelho.'
                           : 'O servidor já não tinha dados deste cofre. A sincronização foi desligada neste aparelho.',
                       )
                     } catch (err) {
                       await sync.recarregar()
-                      falhar(err)
+                      falhar('apagar', err)
                     } finally {
                       setApagandoServidor(null)
                     }
@@ -206,6 +223,8 @@ export function Sincronizacao() {
           )}
         </Secao>
       )}
+
+      <ResultadoDaAcao aviso={aviso} onde="apagar" />
 
       <Secao titulo="Parear outro aparelho">
         <p className="txt-fraco nota">
@@ -230,9 +249,9 @@ export function Sincronizacao() {
                 ))
                 void sync.sincronizarAgora()
                 setQr({ imagem, link, semServidor })
-                setErro(null)
+                setAviso(null)
               } catch (err) {
-                falhar(err)
+                falhar('parear', err)
               }
             }}
           >
@@ -249,8 +268,8 @@ export function Sincronizacao() {
             <img src={qr.imagem} alt="QR code de pareamento" width={320} height={320} />
             <p>No outro aparelho, abra o app, toque em "Parear com outro aparelho" e depois em "Ler QR code com a câmera". Some em {restante} s.</p>
             <p className="txt-fraco nota">Mostre só para o seu aparelho, longe de outras pessoas e de câmeras. Não tire print nem fotografe.</p>
-            {!sync.relay && <p className="alerta-texto">Sem servidor de sincronização, o outro aparelho recebe a chave mas não os dados. Use o backup em arquivo para levar os dados.</p>}
-            {qr.semServidor && <p className="alerta-texto">Não deu para falar com o servidor agora. O outro aparelho só recebe os dados depois que este sincronizar.</p>}
+            {!sync.relay && <p className="aviso-texto">Sem servidor de sincronização, o outro aparelho recebe a chave mas não os dados. Use o backup em arquivo para levar os dados.</p>}
+            {qr.semServidor && <p className="aviso-texto">Não deu para falar com o servidor agora. O outro aparelho só recebe os dados depois que este sincronizar.</p>}
             <details>
               <summary>Copiar link em vez de usar a câmera</summary>
               <p className="txt-fraco nota">O link é a chave do cofre. Cole direto no outro aparelho, sem mandar por mensagem, e-mail ou nuvem.</p>
@@ -261,6 +280,7 @@ export function Sincronizacao() {
             </button>
           </div>
         )}
+        <ResultadoDaAcao aviso={aviso} onde="parear" />
       </Secao>
 
       <Secao titulo="Backup em arquivo">
@@ -282,9 +302,9 @@ export function Sincronizacao() {
                 if (!(await baixarArquivo(`prontuario-livre-backup-${hojeLocal()}.json`, await cofre.exportarBackup()))) return
                 registrarBackup()
                 setUltimoBackup(lerDatasBackup().ultimo)
-                avisar('Backup gerado.')
+                avisar('backup', 'Backup gerado.')
               } catch (err) {
-                falhar(err)
+                falhar('backup', err)
               }
             }}
           >
@@ -302,16 +322,17 @@ export function Sincronizacao() {
                 if (!arquivo) return
                 try {
                   const n = await cofre.importarBackup(await arquivo.text())
-                  avisar(`${n} registro(s) atualizados a partir do backup.`)
+                  avisar('backup', n === 0 ? 'Nada novo no backup: este aparelho já tinha tudo.' : n === 1 ? '1 registro atualizado a partir do backup.' : `${n} registros atualizados a partir do backup.`)
                 } catch (err) {
-                  falhar(err)
+                  falhar('backup', err)
                 }
               }}
             />
           </label>
         </div>
+        <ResultadoDaAcao aviso={aviso} onde="backup" />
         {persistente === false && (
-          <p className="alerta-texto">O navegador ainda não garantiu armazenamento persistente para este app. Instale o app na tela inicial e mantenha backups.</p>
+          <p className="aviso-texto">O navegador ainda não garantiu armazenamento persistente para este app. Instale o app na tela inicial e mantenha backups.</p>
         )}
       </Secao>
 
@@ -328,9 +349,9 @@ export function Sincronizacao() {
               if (problema) throw new Error(problema)
               await cofre.trocarSenha(String(d.get('atual') ?? ''), nova)
               form.reset()
-              avisar('Senha trocada.')
+              avisar('senha', 'Senha trocada.')
             } catch (err) {
-              falhar(err)
+              falhar('senha', err)
             }
           }}
         >
@@ -345,6 +366,7 @@ export function Sincronizacao() {
           </Campo>
           <button className="botao-secundario">Trocar</button>
         </form>
+        <ResultadoDaAcao aviso={aviso} onde="senha" />
       </Secao>
     </div>
   )

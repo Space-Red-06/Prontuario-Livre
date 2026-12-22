@@ -78,6 +78,10 @@ p {
   margin: 0;
 }
 
+a {
+  color: var(--primaria);
+}
+
 button,
 input,
 select,
@@ -638,6 +642,15 @@ a.d-botao-sec {
   text-align: center;
   font-size: 0.8125rem;
   color: var(--texto-fraco);
+}
+
+/* Celular estreito: a grade avança sobre a margem do cartão para cada dia chegar a 44 px de largura. */
+@media (max-width: 399px) {
+  .d-semana,
+  .d-dias {
+    margin-inline: -0.75rem;
+    gap: 0.25rem 1px;
+  }
 }
 
 .d-dia {

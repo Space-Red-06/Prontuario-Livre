@@ -235,12 +235,12 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
     const itens: string[] = []
     if (p.situacaoReprodutiva !== 'ciclando') itens.push(`Situação reprodutiva: ${ROTULO_SITUACAO[p.situacaoReprodutiva].toLowerCase()}${p.situacaoDesde ? ` desde ${formatarDia(p.situacaoDesde)}` : ''}.`)
     if (estado.tipo === 'ativo') {
-      itens.push(`Duração típica do ciclo: ${estado.estatistica.duracaoTipica} dias (${estado.estatistica.ciclosValidos} ciclos registrados).`)
+      itens.push(`Duração típica do ciclo: ${estado.estatistica.duracaoTipica} dias (${estado.estatistica.ciclosValidos === 1 ? '1 ciclo registrado' : `${estado.estatistica.ciclosValidos} ciclos registrados`}).`)
       itens.push(`Na data deste relatório: dia ${estado.dia} do ciclo${estado.fase !== 'indeterminada' && !estado.hormonal ? `, fase ${ROTULO_FASE[estado.fase].toLowerCase()} estimada` : ''}.`)
     }
     const pm = analisarPreMenstrual(dados.menstruacoes, diario)
     if (pm.padraoConsistente) itens.push(`Piora pré-menstrual consistente em ${pm.ciclosAlterados} de ${pm.ciclosAvaliaveis} ciclos avaliáveis (${pm.dimensoesAlteradas.map((d) => ROTULO_DIMENSAO[d].toLowerCase()).join(', ')}), pelos critérios adaptados do C-PASS. Sugere investigar TDPM ou exacerbação pré-menstrual.`)
-    else if (pm.ciclosAvaliaveis) itens.push(`Sem padrão pré-menstrual consistente em ${pm.ciclosAvaliaveis} ciclos avaliáveis.`)
+    else if (pm.ciclosAvaliaveis) itens.push(`Sem padrão pré-menstrual consistente em ${pm.ciclosAvaliaveis === 1 ? '1 ciclo avaliável' : `${pm.ciclosAvaliaveis} ciclos avaliáveis`}.`)
     if (itens.length) analise.push({ tipo: 'campos', pares: [['Ciclo menstrual', '']] }, { tipo: 'lista', itens })
   }
   if (analise.length) secoes.push({ titulo: 'Análise', blocos: analise })

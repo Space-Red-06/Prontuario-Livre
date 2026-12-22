@@ -77,9 +77,6 @@ export function GraficoCiclos({ menstruacoes }: { menstruacoes: Menstruacao[] })
                   <title>{`Ciclo iniciado em ${formatarDia(c.inicio)}: ${c.duracao} dias, fora da faixa de ${PARAMETROS_CICLO.duracaoMinima} a ${PARAMETROS_CICLO.duracaoMaxima}`}</title>
                 </rect>
               )}
-              <text x={x + largBarra / 2} y={Y(c.duracao) - 6} textAnchor="middle" className={`rotulo-halo ${c.dentroDaFaixa ? 'txt-medio' : 'txt-fraco'}`}>
-                {c.duracao}
-              </text>
               {(!apertado || (ciclos.length - 1 - i) % 2 === 0) && (
                 <text x={x + largBarra / 2} y={H - 18} textAnchor="middle" className="txt-fraco">
                   {rotuloMes(c.inicio)}
@@ -97,6 +94,13 @@ export function GraficoCiclos({ menstruacoes }: { menstruacoes: Menstruacao[] })
             </text>
           </>
         )}
+
+        {/* Por último, com o halo: a linha da mediana passa atrás do número, sem riscar. */}
+        {ciclos.map((c, i) => (
+          <text key={c.inicio} x={MARGEM.esq + i * slot + slot / 2} y={Y(c.duracao) - 6} textAnchor="middle" className={`rotulo-halo ${c.dentroDaFaixa ? 'txt-medio' : 'txt-fraco'}`}>
+            {c.duracao}
+          </text>
+        ))}
       </svg>
       <figcaption className="grafico-legenda">
         Duração de cada ciclo, do início de uma menstruação até a seguinte.{' '}

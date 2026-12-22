@@ -138,6 +138,7 @@ export function GraficoCalendario({ registros, menstruacoes, hoje, mostrarCiclo 
                   dia === hoje ? 'cal-hoje' : '',
                   dia === diaAberto ? 'cal-selecionado' : '',
                   futuro ? 'cal-futuro' : '',
+                  nivel !== undefined ? 'cal-com-nivel' : '',
                   !futuro && nivel === undefined ? 'cal-sem-registro' : '',
                 ]
                   .filter(Boolean)

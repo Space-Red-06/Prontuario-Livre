@@ -204,7 +204,7 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
             <summary>
               <span>
                 Sintomas do ciclo
-                <span className="d-pergunta-dica"> {semSintomas ? '· nenhum hoje' : sintomasMarcados ? `· ${sintomasMarcados} marcados` : '· opcional'}</span>
+                <span className="d-pergunta-dica"> {semSintomas ? '· nenhum hoje' : sintomasMarcados ? `· ${sintomasMarcados} ${sintomasMarcados === 1 ? 'marcado' : 'marcados'}` : '· opcional'}</span>
               </span>
             </summary>
             <div className="d-recolhivel-corpo">

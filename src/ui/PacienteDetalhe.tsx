@@ -38,6 +38,7 @@ export function PacienteDetalhe({ id, aba = 'resumo' }: { id: string; aba?: stri
   const abaDoTopo = aba === 'escalas' ? 'ciclo' : aba
   const raiz = useRef<HTMLDivElement>(null)
   const refSubabas = useChipAtivoVisivel<HTMLDivElement>(aba)
+  const refAbas = useChipAtivoVisivel<HTMLElement>(abaDoTopo)
   const largo = useMidia('(min-width: 1800px)')
   const item = cofre.obter(id, 'paciente')
   const alergias = useRegistros('alergia', id)
@@ -117,7 +118,7 @@ export function PacienteDetalhe({ id, aba = 'resumo' }: { id: string; aba?: stri
         )}
       </nav>
 
-      <nav className="abas" aria-label="Seções do prontuário">
+      <nav ref={refAbas} className="abas" aria-label="Seções do prontuário">
         {ABAS.map((a) => (
           <button
             key={a.id}

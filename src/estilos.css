@@ -133,6 +133,17 @@ textarea {
   resize: vertical;
 }
 
+input:is([type='checkbox'], [type='radio']) {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+}
+
+/* Sem isso, o link sai no azul ou roxo do navegador, fora da paleta e do tema escuro. */
+a {
+  color: var(--primaria);
+}
+
 :focus-visible {
   outline: 2px solid var(--primaria);
   outline-offset: 2px;
@@ -327,6 +338,11 @@ textarea {
   min-height: 2.75rem;
 }
 
+/* Respostas lado a lado: o espaço entre elas é maior que o da bolinha para o próprio texto. */
+.grupo-campos .opcao {
+  margin-right: 1.25rem;
+}
+
 .erro {
   color: var(--perigo);
   margin: 0;
@@ -338,6 +354,16 @@ textarea {
 
 .alerta-texto {
   color: var(--perigo);
+}
+
+/* Aviso que não é erro (DESIGN.md, seção 7). */
+.aviso-texto {
+  color: var(--aviso);
+}
+
+/* "Salvo", junto do botão que salvou. */
+.resultado {
+  margin: 0;
 }
 
 .aviso {
@@ -519,6 +545,7 @@ textarea {
 }
 
 .abas {
+  --fundo-rolagem: var(--fundo);
   display: flex;
   gap: 0.25rem;
   border-bottom: 1px solid var(--borda);
@@ -657,7 +684,11 @@ textarea {
   color: var(--texto-fraco);
 }
 
-/* Seletor de nível 0 a 3 */
+/* Seletor de nível 0 a 3: quatro botões iguais numa linha ou, quando os rótulos não cabem, dois e dois. */
+.caixa-nivel {
+  container-type: inline-size;
+  min-width: 0;
+}
 .grade-niveis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -669,8 +700,20 @@ textarea {
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.25rem;
+  min-width: 0;
+}
+
+@container (max-width: 17.25rem) {
+  .seletor-nivel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 20.5rem) {
+  :root:is([data-fonte='legivel'], [data-espaco='amplo']) .seletor-nivel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .seletor-nivel legend {
@@ -695,7 +738,7 @@ textarea {
   justify-content: center;
   min-height: 2.75rem;
   text-align: center;
-  padding: 0.45rem 0.2rem;
+  padding: 0.45rem 0.1rem;
   border: 1px solid var(--borda);
   border-radius: 8px;
   font-size: 0.85rem;
@@ -714,9 +757,19 @@ textarea {
   outline-offset: 2px;
 }
 
-/* Tabelas */
+/* Tabelas. A sombra na borda mostra que há mais coluna para o lado (mesma técnica do seletor de visões). */
 .tabela-rolagem {
+  --fundo-rolagem: var(--superficie);
   overflow-x: auto;
+}
+.tabela-rolagem,
+.abas {
+  background:
+    linear-gradient(to right, var(--fundo-rolagem) 40%, transparent) left / 1.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--fundo-rolagem) 40%, transparent) right / 1.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--texto) 25%, transparent), transparent) left / 0.6rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--texto) 25%, transparent), transparent) right / 0.6rem 100% no-repeat scroll,
+    var(--fundo-rolagem);
 }
 
 .tabela {
@@ -989,6 +1042,10 @@ rect.fase-indeterminada { fill: var(--fase-indeterminada); stroke: var(--traco-i
   gap: 0.5rem;
 }
 
+.mes-navegacao button {
+  min-width: 2.75rem;
+}
+
 .mes-navegacao strong {
   min-width: 9.5rem;
   text-align: center;
@@ -1109,6 +1166,11 @@ rect.fase-indeterminada { fill: var(--fase-indeterminada); stroke: var(--traco-i
   line-height: 1.1;
 }
 
+/* Sobre a cor da intensidade, o cinza do número não chega a 4,5:1. */
+.cal-com-nivel .cal-num {
+  color: var(--texto);
+}
+
 .cal-valor {
   display: block;
   font-weight: 600;
@@ -1124,6 +1186,20 @@ rect.fase-indeterminada { fill: var(--fase-indeterminada); stroke: var(--traco-i
   height: 5px;
   border-radius: 0 0 7px 7px;
   background: var(--cor-fase);
+}
+
+/* Celular estreito: o calendário avança 8 px de cada lado para cada dia chegar a 44 px de largura. */
+@media (max-width: 399px) {
+  .calendario {
+    width: calc(100% + 1rem);
+    margin-inline: -0.5rem;
+    border-spacing: 2px;
+  }
+  .cal-botao {
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    margin: -1px;
+  }
 }
 
 /* Matriz sono × humor */
@@ -1247,7 +1323,6 @@ textarea {
     position: sticky;
     top: var(--altura-topo, 4rem);
     z-index: 4;
-    background: var(--fundo);
     overflow-x: auto;
     flex-wrap: nowrap;
   }
@@ -1454,7 +1529,7 @@ textarea {
   gap: 0.5rem;
 }
 
-/* Abas: rótulo curto abaixo de 600 px. Quando não cabem numa linha (texto ampliado, mais abas), quebram em linhas. */
+/* Abas: rótulo curto abaixo de 600 px. Quando não cabem numa linha (texto ampliado), rolam com sombra na borda. */
 .rotulo-curto {
   display: none;
 }
@@ -1501,7 +1576,7 @@ textarea {
   }
   /* A barra fixa cobre o fim da página: o espaço fica depois do rodapé, que é o último elemento. */
   body:has(.acoes-paciente) .rodape-app {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -1525,8 +1600,9 @@ details.metadados-sessao > summary {
   cursor: pointer;
   color: var(--texto-fraco);
   min-height: 2.75rem;
-  display: flex;
-  align-items: center;
+  /* list-item, e não flex: o flex tira a seta que mostra que a linha abre. */
+  display: list-item;
+  padding: 0.65rem 0;
 }
 .plano-anterior {
   margin: 0;
@@ -1719,15 +1795,6 @@ textarea {
 
 /* Telas abaixo de 600 px: uma coluna nos formulários (DESIGN.md, seção 4). */
 @media (max-width: 599px) {
-  /* Seletor 0 a 3: quatro botões iguais numa linha; com texto ampliado, quebram em duas linhas em vez de estourar. */
-  .seletor-nivel {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .seletor-nivel label {
-    flex: 1 1 5rem;
-    min-width: 0;
-  }
   .linha {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1736,12 +1803,7 @@ textarea {
     width: 100%;
   }
 
-  /* Barra de ações: uma linha só, com rolagem se não couber, e some enquanto um campo tem foco (o teclado cobriria o campo). */
-  .acoes-paciente {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
+  /* Barra de ações: uma linha no tamanho normal; com texto ampliado, quebra em duas para nenhum botão ficar cortado. */
   .acoes-paciente > * {
     flex: 1 0 auto;
     white-space: nowrap;
@@ -1802,14 +1864,10 @@ textarea {
   }
 }
 
-/* Calendário: dia sem registro traz travessão e fica sem cor; dia futuro fica tracejado e apagado. */
+/* Calendário: dia sem registro traz travessão e fica sem cor; dia futuro fica tracejado, sem fundo. */
 .cal-futuro {
   background: transparent;
   border-style: dashed;
-}
-.cal-futuro .cal-num,
-.cal-futuro .cal-valor {
-  opacity: 0.5;
 }
 .cal-sem-registro .cal-valor {
   font-weight: 400;
@@ -1850,7 +1908,8 @@ textarea {
   padding: 0 0.25rem;
 }
 
-.pagina-sobre h1 {
+.pagina-sobre h1,
+.pagina-sincronizacao h1 {
   font-size: 1.4rem;
   margin: 0.5rem 0 0.75rem;
 }
@@ -2022,6 +2081,8 @@ textarea {
   background: none;
 }
 .seletor-visoes.aparencia-opcoes > .visao-botao {
+  flex: 0 1 auto;
+  max-width: 100%;
   white-space: normal;
 }
 .aparencia-caixa {

@@ -52,15 +52,17 @@ const NIVEIS: { v: Nivel; r: string }[] = [
 
 function SeletorNivel({ nome, rotulo, valor }: { nome: string; rotulo: string; valor?: Nivel }) {
   return (
-    <fieldset className="seletor-nivel">
-      <legend>{rotulo}</legend>
-      {NIVEIS.map((n) => (
-        <label key={n.v}>
-          <input type="radio" name={nome} value={n.v} defaultChecked={valor === n.v} />
-          <span>{n.r}</span>
-        </label>
-      ))}
-    </fieldset>
+    <div className="caixa-nivel">
+      <fieldset className="seletor-nivel">
+        <legend>{rotulo}</legend>
+        {NIVEIS.map((n) => (
+          <label key={n.v}>
+            <input type="radio" name={nome} value={n.v} defaultChecked={valor === n.v} />
+            <span>{n.r}</span>
+          </label>
+        ))}
+      </fieldset>
+    </div>
   )
 }
 
@@ -99,6 +101,9 @@ export function CicloHumor({
   const diaValido = diaInicial && DATA_ISO.test(diaInicial) && diaInicial <= hoje ? diaInicial : hoje
   const [dataRegistro, setDataRegistro] = useState(desdeValido ? hoje : diaValido)
   const [registroAberto, setRegistroAberto] = useState(abrirRegistro)
+  // Dia que acabou de ser salvo. Fica aqui, e não no formulário, porque salvar monta o formulário de novo.
+  const [salvo, setSalvo] = useState<{ dia: string; foiParaAnterior: boolean } | null>(null)
+  const [menstruacaoSalva, setMenstruacaoSalva] = useState<string | null>(null)
   // Um pedido novo da barra abre o registro, sem trocar a data nem apagar o que já está escrito.
   const [pedidoVisto, setPedidoVisto] = useState(pedido)
   if (pedido !== pedidoVisto) {
@@ -120,6 +125,16 @@ export function CicloHumor({
       requestAnimationFrame(() => registroRef.current?.scrollIntoView({ block: 'start' }))
     }
   }, [pedido, foco, abrirRegistro])
+
+  // "Salvar e ir para o dia anterior": sobe até a data, senão o próximo dia seria preenchido sem ver qual é.
+  useEffect(() => {
+    if (salvo?.foiParaAnterior) registroRef.current?.scrollIntoView({ block: 'start' })
+  }, [salvo])
+
+  const trocarDia = (dia: string) => {
+    setSalvo(null)
+    setDataRegistro(dia)
+  }
 
   const ms = menstruacoes.map((m) => m.dados)
   // Com contracepção hormonal, as fases naturais não se aplicam: ficam de fora as visões e marcações de fase.
@@ -161,6 +176,7 @@ export function CicloHumor({
         <form
           key={dataRegistro + (existente?.hlc ?? '')}
           className="cartao"
+          onInput={() => setSalvo(null)}
           onSubmit={async (e) => {
             e.preventDefault()
             const d = new FormData(e.currentTarget)
@@ -184,23 +200,30 @@ export function CicloHumor({
               fonte: d.get('fonte') === 'paciente' ? 'paciente' : 'retrospectivo',
             }
             await cofre.salvar(registro, existente?.id)
-            if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute('data-ir') === 'anterior') setDataRegistro(somarDias(dataRegistro, -1))
+            const foiParaAnterior = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('data-ir') === 'anterior'
+            setSalvo({ dia: dataRegistro, foiParaAnterior })
+            if (foiParaAnterior) setDataRegistro(somarDias(dataRegistro, -1))
           }}
         >
+          {salvo?.foiParaAnterior && (
+            <p className="ok-texto resultado" role="status">
+              Registro de {formatarDia(salvo.dia)} salvo. Agora, o de {formatarDia(dataRegistro)}.
+            </p>
+          )}
           <div className="linha linha-dia-fonte">
             <div className="dia-registro">
-              <button type="button" className="botao-secundario" aria-label="Dia anterior" onClick={() => setDataRegistro(somarDias(dataRegistro, -1))}>
+              <button type="button" className="botao-secundario" aria-label="Dia anterior" onClick={() => trocarDia(somarDias(dataRegistro, -1))}>
                 ‹
               </button>
               <Campo rotulo="Dia">
-                <input type="date" value={dataRegistro} max={hoje} onChange={(e) => e.target.value && setDataRegistro(e.target.value)} />
+                <input type="date" value={dataRegistro} max={hoje} onChange={(e) => e.target.value && trocarDia(e.target.value)} />
               </Campo>
               <button
                 type="button"
                 className="botao-secundario"
                 aria-label="Dia seguinte"
                 disabled={dataRegistro >= hoje}
-                onClick={() => setDataRegistro(somarDias(dataRegistro, 1))}
+                onClick={() => trocarDia(somarDias(dataRegistro, 1))}
               >
                 ›
               </button>
@@ -263,6 +286,11 @@ export function CicloHumor({
           <Campo rotulo="Nota">
             <input name="nota" defaultValue={existente?.dados.nota} />
           </Campo>
+          {salvo && !salvo.foiParaAnterior && (
+            <p className="ok-texto resultado" role="status">
+              Registro de {formatarDia(salvo.dia)} salvo.
+            </p>
+          )}
           <div className="acoes">
             <button type="button" className="botao-secundario" onClick={() => setRegistroAberto(false)}>
               Fechar
@@ -293,7 +321,9 @@ export function CicloHumor({
               if (repetida) return alert(`Já há uma menstruação registrada que começa em ${formatarDia(repetida.inicio)}${repetida.fim ? ` e vai até ${formatarDia(repetida.fim)}` : ''}. Exclua ou corrija a anterior.`)
               await cofre.salvar({ tipo: 'menstruacao', pacienteId, inicio, fim, fonte: (d.get('fonte') as 'sessao' | 'diario') ?? 'sessao' })
               form.reset()
+              setMenstruacaoSalva(inicio)
             }}
+            onInput={() => setMenstruacaoSalva(null)}
           >
             <Campo rotulo="Início da menstruação">
               <input ref={inicioRef} type="date" name="inicio" max={hoje} defaultValue={hoje} required />
@@ -309,6 +339,11 @@ export function CicloHumor({
             </Campo>
             <button className="botao">Registrar</button>
           </form>
+          {menstruacaoSalva && (
+            <p className="ok-texto resultado" role="status">
+              Menstruação de {formatarDia(menstruacaoSalva)} registrada.
+            </p>
+          )}
 
           {inicios.length > 0 && (
             <details className="historico">

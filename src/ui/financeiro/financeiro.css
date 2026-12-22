@@ -123,6 +123,7 @@
 }
 
 .numero {
+  container-type: inline-size;
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: 12px;
@@ -142,10 +143,11 @@
 }
 
 .numero-valor {
-  font-size: 1.35rem;
+  /* Encolhe até caber: um valor partido ("R$ 1.540,0" e "0" embaixo) se lê errado. */
+  font-size: min(1.35rem, 15cqi);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .numero-detalhe {
@@ -321,21 +323,13 @@
 /* Bloco "Outra pessoa paga" dentro do combinado */
 .detalhes-pagador summary {
   cursor: pointer;
-  padding: 0.4rem 0;
+  padding: 0.65rem 0;
   font-size: 0.95rem;
 }
 
 .detalhes-pagador summary:focus-visible {
   outline: 2px solid var(--primaria);
   outline-offset: 2px;
-}
-
-@media (pointer: coarse) {
-  .detalhes-pagador summary {
-    min-height: 2.75rem;
-    display: flex;
-    align-items: center;
-  }
 }
 
 /* Por paciente: o nome quebra linha para os valores (o dado principal) caberem; no celular some a contagem. */
@@ -358,5 +352,30 @@
 @media (max-width: 599px) {
   .tabela-por-paciente .col-sessoes {
     display: none;
+  }
+}
+
+/* Recebimentos: no celular a forma vai para baixo da descrição, para o valor e o recibo ficarem à vista. */
+.forma-junto {
+  display: none;
+}
+
+.caixa-recibo {
+  min-inline-size: 2.75rem;
+  justify-content: center;
+}
+
+@media (max-width: 599px) {
+  .tabela-recebimentos .col-forma {
+    display: none;
+  }
+  .tabela-recebimentos .forma-junto {
+    display: block;
+  }
+  .tabela-recebimentos :is(th, td) {
+    padding-inline: 0.3rem;
+  }
+  .tabela-recebimentos :is(td:nth-child(2), tfoot td:first-child) {
+    white-space: normal;
   }
 }

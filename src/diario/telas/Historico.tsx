@@ -79,7 +79,7 @@ export function Historico({ diario }: { diario: Diario }) {
       <header className="d-cabecalho">
         <h1>Histórico</h1>
         <p className="d-sub">
-          {dias.length === 0 ? 'Nenhum dia registrado ainda.' : `${registrados} de ${passados} dias registrados neste mês.`}
+          {dias.length === 0 ? 'Nenhum dia registrado ainda.' : `${registrados} de ${passados} ${passados === 1 ? 'dia registrado' : 'dias registrados'} neste mês.`}
         </p>
       </header>
 

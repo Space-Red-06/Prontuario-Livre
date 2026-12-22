@@ -76,6 +76,8 @@ export default function App() {
         arm={arm}
         existe={existe}
         aoAbrir={(c) => {
+          // A tela de entrada pode estar rolada até o botão; a próxima começa do topo.
+          window.scrollTo(0, 0)
           setCofre(c)
           setExiste(true)
           void pedirArmazenamentoPersistente()

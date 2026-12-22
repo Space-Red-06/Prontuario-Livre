@@ -185,6 +185,12 @@ describe('recibo', () => {
     const itens = itensRecibo(sessoes, [pacote('k', '2026-03-01', 3, { valorCentavos: 100000, pagoEm: '2026-03-01' })], '2026-03-01', '2026-03-31')
     expect(itens.map((i) => i.valorCentavos)).toEqual([33333, 33333, 33334])
   })
+  it('falta cobrada e paga não entra no recibo de reembolso, que declara atendimento feito', async () => {
+    const { itensRecibo } = await import('./financeiro')
+    const pago: PagamentoSessao = { modo: 'avulso', pagoEm: '2026-03-02', valorCentavos: 20000 }
+    const falta = { id: 'f', dados: { tipo: 'agendamento', pacienteId: 'p1', data: '2026-03-09', situacao: 'falta', pagamento: pago } }
+    expect(itensRecibo([sessao('a', '2026-03-02', pago), falta], [], '2026-03-01', '2026-03-31')).toEqual([{ data: '2026-03-02', valorCentavos: 20000 }])
+  })
   it('itens do recibo: avulsas pagas e sessões de pacote pago', async () => {
     const { itensRecibo } = await import('./financeiro')
     const sessoes = [sessao('a', '2026-03-02', { modo: 'avulso', pagoEm: '2026-03-02', valorCentavos: 20000 }), sessao('b', '2026-03-09', { modo: 'avulso' }), sessao('c', '2026-03-16', { modo: 'pacote' }), sessao('d', '2026-04-01', { modo: 'pacote' })]

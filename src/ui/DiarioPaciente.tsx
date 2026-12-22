@@ -391,7 +391,7 @@ function UltimosDias({ dias }: { dias: RegistroDiario[] }) {
   const nv = (v?: number) => (v === undefined ? '—' : NIVEL_CURTO[v])
   return (
     <details className="historico">
-      <summary>{recentes.length ? `Últimos 14 dias (${recentes.length} registrados)` : 'Últimos dias registrados'}</summary>
+      <summary>{recentes.length ? `Últimos 14 dias (${recentes.length === 1 ? '1 registrado' : `${recentes.length} registrados`})` : 'Últimos dias registrados'}</summary>
       <p className="txt-fraco nota">{NOTA_ESCALA} Os dias também entram nos gráficos e nos sinais, como relato da paciente.</p>
       <div className="tabela-rolagem" tabIndex={0} role="region" aria-label="Últimos dias do diário da paciente">
         <table className="tabela">

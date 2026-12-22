@@ -4,10 +4,10 @@
 import type { Cofre } from '../../cofre/cofre'
 import type { DiaISO } from '../../domain/datas'
 import { formatarDia } from '../../domain/datas'
-import { formatarReais, valorPorExtenso, type ItemRecibo, type Lancamento } from '../../domain/financeiro'
+import { formatarReais, marcarComoPagas, valorPorExtenso, type Cobravel, type ItemRecibo, type Lancamento } from '../../domain/financeiro'
 import { formatarCpf, soDigitos } from '../../domain/receitaSaude'
 import { dataPorExtenso, type Documento } from '../../domain/relatorio'
-import type { Paciente, Profissional } from '../../domain/tipos'
+import type { FormaPagamento, Paciente, Profissional } from '../../domain/tipos'
 import { nomeExibido } from '../Pacientes'
 
 /** Recibo de reembolso (plano de saúde): quem recebeu, quanto, de que sessões e a assinatura do profissional. */
@@ -49,11 +49,25 @@ export function montarRecibo(a: { paciente: Paciente; profissional?: Profissiona
   }
 }
 
-/** Marca (ou desmarca) o recibo emitido no Receita Saúde de um lançamento: sessão ou pacote. */
+/** Grava a mudança de pagamento numa sessão ou numa falta cobrada (agendamento). Devolve false se o registro sumiu. */
+async function mudarPagamento(cofre: Cofre, id: string, mudar: <T extends Cobravel>(c: T) => T): Promise<boolean> {
+  const c = cofre.obter(id, 'sessao') ?? cofre.obter(id, 'agendamento')
+  if (!c) return false
+  await cofre.salvar(c.dados.tipo === 'sessao' ? mudar(c.dados) : mudar(c.dados), id)
+  return true
+}
+
+/** Marca como pagas sessões e faltas cobradas. Devolve quantas foram gravadas. */
+export async function registrarPagamentos(cofre: Cofre, ids: string[], pagoEm: DiaISO, forma: FormaPagamento | undefined, valorPadrao: number | undefined): Promise<number> {
+  let n = 0
+  for (const id of ids) if (await mudarPagamento(cofre, id, (c) => marcarComoPagas([c], pagoEm, forma, valorPadrao)[0])) n++
+  return n
+}
+
+/** Marca (ou desmarca) o recibo emitido no Receita Saúde de um lançamento: sessão, falta cobrada ou pacote. */
 export async function marcarRecibo(cofre: Cofre, lancamento: Lancamento, recibo: boolean): Promise<void> {
   if (lancamento.origemTipo === 'sessao') {
-    const s = cofre.obter(lancamento.origem, 'sessao')
-    if (s?.dados.pagamento) await cofre.salvar({ ...s.dados, pagamento: { ...s.dados.pagamento, recibo } }, lancamento.origem)
+    await mudarPagamento(cofre, lancamento.origem, (c) => (c.pagamento ? { ...c, pagamento: { ...c.pagamento, recibo } } : c))
   } else {
     const p = cofre.obter(lancamento.origem, 'pacote')
     if (p) await cofre.salvar({ ...p.dados, recibo }, lancamento.origem)
