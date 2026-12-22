@@ -1,0 +1,22 @@
+# Mudanças feitas por iniciativa da revisão
+
+O que entrou sem um pedido específico: o que mudou, o motivo e como desfazer. Uma linha por mudança que se nota no uso ou no projeto.
+
+## Versão 0.1.3 (PR 30)
+
+| O que mudou | Motivo | Como desfazer |
+|---|---|---|
+| O que não foi salvo em qualquer formulário volta depois do bloqueio ou do fechamento do app. | O bloqueio de 10 minutos apagava o texto sem avisar. | Trocar `Formulario` por `<form>` na tela (`src/ui/Formulario.tsx`). |
+| Selo "Texto não salvo" na lista de pacientes e atalho no Resumo e no alto da lista. | Com o app reaberto na lista, nada dizia que havia texto esperando. | Tirar `TextosEsperando` e o selo de `Pacientes.tsx` e `Resumo.tsx`. |
+| Trocar de dia com o registro pela metade pergunta antes. | A seta do dia apagava o que estava preenchido. | Tirar o `confirm` de `trocarDia`, em `CicloHumor.tsx`. |
+| No diário da paciente, o dia não salvo volta depois do PIN ou da troca de tela. | O PIN e o menu apagavam o dia preenchido. | Tirar `guardarRascunho` de `src/diario/nucleo.ts` e `Hoje.tsx`. |
+| Aviso em Registrar, no diário, quando o termo muda. | A mudança só aparecia em Privacidade (LGPD, art. 8º, § 6º). | Tirar `mudancasPorLer` de `Hoje.tsx`. |
+| Duas gravações do mesmo registro entram em fila, e vence a mais nova, também entre janelas. | Uma edição podia ser trocada pela versão antiga da sincronização. | Não desfazer: é perda de dado, com teste em `cofre.test.ts`. |
+| Cofre que foi apagado do servidor é reenviado inteiro. | Um aparelho novo recebia só parte do prontuário. | Não desfazer: é perda de dado, com teste em `sincronizar.test.ts`. |
+| Excluir uma paciente encerra antes o convite do diário dela. | O celular dela continuava mandando registros que ninguém lê. | Tirar `encerrarConvitesDaPaciente` de `Ficha.tsx`. |
+| Paciente criada pela importação só acompanha o ciclo se as anotações trazem menstruação. | O app presumia ciclo sem ninguém ter dito. | `Importar.tsx`, `salvar`. |
+| Falta cobrada fica fora do recibo de reembolso. | O recibo é de sessão feita. | `itensRecibo`, em `src/domain/financeiro.ts`. |
+| O arquivo de transferência sai sem o nome da paciente. | O conteúdo é cifrado, mas o nome do arquivo aparece no e-mail e na nuvem. | `baixarTransferencia`, em `Encaminhar.tsx`. |
+| Campos do prontuário com `autocomplete="off"`. | O navegador guardava e sugeria nomes e textos de outras pacientes. | Tirar `semHistorico.ts` de `main.tsx`. |
+| Com texto ampliado, a barra da paciente mostra "Sessão" e "Dia". | Em duas linhas, ela tomava metade da tela do celular. | Regras `@container` de `.acao-curta`, em `estilos.css`. |
+| `jsdom` entrou como dependência de desenvolvimento. | Testar os formulários com a tela inteira, sem navegador. | Remover junto com `formularios.test.ts` e `telas.test.ts`. |

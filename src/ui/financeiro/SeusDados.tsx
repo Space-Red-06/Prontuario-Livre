@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { cpfValido } from '../../domain/receitaSaude'
 import { Campo, lerFormulario } from '../comum'
 import { useCofre } from '../contexto'
+import { Formulario } from '../Formulario'
+import { chaveRascunho } from '../rascunho'
 import { salvarProfissional, useProfissional } from './dados'
 
 /** Dados do profissional, usados no arquivo do Receita Saúde, nos recibos e nos relatórios. */
@@ -14,22 +16,23 @@ export function SeusDados({ aoSalvar }: { aoSalvar?: () => void }) {
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   return (
-    <form
+    <Formulario
+      rascunho={chaveRascunho('seus-dados')}
       className="cartao"
       onChange={() => {
         setSalvo(false)
         setErro(null)
       }}
-      onSubmit={async (e) => {
-        e.preventDefault()
+      aoEnviar={async (e) => {
         const f = lerFormulario(e.currentTarget)
         if (f.cpf && !cpfValido(f.cpf)) {
           setErro('CPF inválido: confira os números.')
-          return
+          return false
         }
         await salvarProfissional(cofre, { nome: f.nome ?? '', titulo: f.titulo, crp: f.crp, cpf: f.cpf, contato: f.contato, cidade: f.cidade })
         setSalvo(true)
         aoSalvar?.()
+        return true
       }}
     >
       <div className="linha">
@@ -65,6 +68,6 @@ export function SeusDados({ aoSalvar }: { aoSalvar?: () => void }) {
         {salvo && <span className="ok-texto">Salvo</span>}
         <button className="botao">Salvar seus dados</button>
       </div>
-    </form>
+    </Formulario>
   )
 }

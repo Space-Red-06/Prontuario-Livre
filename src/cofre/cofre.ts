@@ -270,8 +270,13 @@ export class Cofre {
    * tela no meio da sessão e o texto não pode ir junto. null apaga. Não sincroniza nem entra no backup.
    */
   guardarRascunho(chave: string, valor: unknown): Promise<void> {
-    if (valor === null) this.rascunhos.delete(chave)
-    else this.rascunhos.set(chave, valor)
+    const tinha = this.rascunhos.has(chave)
+    if (valor === null) {
+      if (!tinha) return Promise.resolve()
+      this.rascunhos.delete(chave)
+    } else this.rascunhos.set(chave, valor)
+    // As marcas de "texto não salvo" na lista e no Resumo mudam só quando um rascunho aparece ou some.
+    if (tinha !== this.rascunhos.has(chave)) this.notificar()
     return this.emFila(async () => {
       const id = META_RASCUNHO + (await idComoUuid(this.chaveIds, `rascunho|${chave}`))
       if (valor === null) await this.arm.apagarMeta(id)
@@ -283,9 +288,13 @@ export class Cofre {
     return this.rascunhos.get(chave) as T | undefined
   }
 
-  /** Apaga os rascunhos de uma paciente excluída (a chave leva o id dela). */
+  chavesDeRascunho(): string[] {
+    return [...this.rascunhos.keys()]
+  }
+
+  /** Apaga os rascunhos de uma paciente (a chave é `tipo|paciente|detalhe`). Id vazio: os que não são de nenhuma. */
   async apagarRascunhosDe(pacienteId: string): Promise<void> {
-    for (const chave of [...this.rascunhos.keys()]) if (chave.split('|').includes(pacienteId)) await this.guardarRascunho(chave, null)
+    for (const chave of this.chavesDeRascunho()) if (chave.split('|')[1] === pacienteId) await this.guardarRascunho(chave, null)
   }
 
   /** Junta envelopes vindos de outro aparelho: para cada id vence o HLC maior. Devolve quantos foram aceitos. */

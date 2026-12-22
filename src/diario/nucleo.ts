@@ -8,7 +8,7 @@ import { hlcNoFuturo, RelogioHLC } from '../cofre/hlc'
 import { caixaEncerrada, ClienteCaixa } from '../convite/caixa'
 import { cifrarParaConvite, idDoDiaNaCaixa, identidadeCaixa } from '../convite/cripto'
 import type { DadosConvite } from '../convite/link'
-import { VERSAO_TERMO } from '../convite/termo'
+import { mudancasDoTermo, VERSAO_TERMO } from '../convite/termo'
 import { ID_CONSENTIMENTO, ID_SAIDA, type ConteudoCaixa, type EntradaDiario } from '../convite/tipos'
 import { csvCampo } from '../domain/csv'
 import type { DiaISO } from '../domain/datas'
@@ -55,12 +55,17 @@ export const versaoAceita = (c: Pick<ConfigDiario, 'versaoTermo'>): number => c.
 
 export type ProtecaoChave = { tipo: 'pin'; embrulho: ChaveEmbrulhada } | { tipo: 'sem-pin'; chave: string }
 
+/** O dia como está na tela, antes de salvar. */
+export type DiaEmEdicao = Omit<EntradaDiario, 'tipo' | 'preenchidoEm'>
+
 export type EstadoEnvio = 'enviado' | 'pendente' | 'encerrado'
 
 const META_CONFIG = 'config'
 const META_CHAVE = 'chave'
 const META_ULTIMO_ENVIO = 'ultimo-envio'
 const META_ENCERRADO = 'encerrado'
+const META_TERMO_VISTO = 'termo-visto'
+const META_RASCUNHO = 'rascunho:'
 const LOTE = 100
 
 export interface OpcoesDiario {
@@ -150,6 +155,9 @@ export class Diario {
   private readonly chave: CryptoKey
   private relogio: RelogioHLC
   private dias = new Map<DiaISO, { hlc: string; entrada: EntradaDiario }>()
+  private rascunhos = new Map<DiaISO, DiaEmEdicao>()
+  /** Versão do termo cuja mudança a paciente já abriu para ler. */
+  private termoVisto = 0
   private ouvintes = new Set<() => void>()
   private versao = 0
   private enviando: Promise<EstadoEnvio> | null = null
@@ -170,6 +178,14 @@ export class Diario {
         /* dia corrompido: fica de fora */
       }
     }
+    for (const { chave: id, valor } of await aparelho.db.meta.where('chave').startsWith(META_RASCUNHO).toArray()) {
+      try {
+        d.rascunhos.set(id.slice(META_RASCUNHO.length), await decifrar<DiaEmEdicao>(d.chave, valor as Envelope))
+      } catch {
+        /* rascunho ilegível: fica de fora */
+      }
+    }
+    d.termoVisto = ((await aparelho.db.meta.get(META_TERMO_VISTO))?.valor as number | undefined) ?? 0
     await d.acertarRelogio()
     return d
   }
@@ -235,18 +251,50 @@ export class Diario {
     return this.dias.get(data)?.entrada
   }
 
+  /** O que a paciente preencheu e não salvou: volta depois do PIN, da troca de tela ou de o app fechar. */
+  rascunho(data: DiaISO): DiaEmEdicao | undefined {
+    return this.rascunhos.get(data)
+  }
+
+  diasComRascunho(): DiaISO[] {
+    return [...this.rascunhos.keys()].sort()
+  }
+
+  /** Só neste celular, cifrado. null apaga. */
+  async guardarRascunho(data: DiaISO, valor: DiaEmEdicao | null): Promise<void> {
+    const id = META_RASCUNHO + data
+    if (valor) {
+      this.rascunhos.set(data, valor)
+      const env = await cifrar(this.chave, id, 'rascunho', valor)
+      // Salvo ou descartado enquanto cifrava.
+      if (this.rascunhos.get(data) === valor) await this.aparelho.db.meta.put({ chave: id, valor: env })
+    } else if (this.rascunhos.delete(data)) await this.aparelho.db.meta.delete(id)
+  }
+
+  /** O que mudou no termo desde o aceite e ela ainda não abriu para ler. */
+  mudancasPorLer(): string[] {
+    return mudancasDoTermo(Math.max(versaoAceita(this.config), this.termoVisto))
+  }
+
+  async marcarTermoVisto(): Promise<void> {
+    this.termoVisto = VERSAO_TERMO
+    await this.aparelho.db.meta.put({ chave: META_TERMO_VISTO, valor: VERSAO_TERMO })
+    this.notificar()
+  }
+
   todosOsDias(): EntradaDiario[] {
     return [...this.dias.values()].map((d) => d.entrada).sort((a, b) => (a.data < b.data ? -1 : 1))
   }
 
   /** Grava o dia no aparelho e põe na fila de envio, já cifrado para a psicóloga. */
-  async salvarDia(entrada: Omit<EntradaDiario, 'tipo' | 'preenchidoEm'>): Promise<void> {
+  async salvarDia(entrada: DiaEmEdicao): Promise<void> {
     const completa: EntradaDiario = { ...limpar(entrada), tipo: 'dia', preenchidoEm: new Date().toISOString() }
     const hlc = this.relogio.gerar()
     const local = await cifrar(this.chave, completa.data, hlc, completa)
     await this.aparelho.db.dias.put({ data: completa.data, hlc, iv: local.iv, ct: local.ct })
     this.dias.set(completa.data, { hlc, entrada: completa })
     await this.enfileirar(await idDoDiaNaCaixa(this.config.segredo, completa.data), completa, hlc)
+    await this.guardarRascunho(completa.data, null)
   }
 
   async enfileirar(id: string, conteudo: ConteudoCaixa, hlc = this.relogio.gerar()): Promise<void> {

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Item } from '../cofre/cofre'
+import type { Agendamento } from './agenda'
 import {
   calcularSituacao,
   diferencaDoFechamento,
@@ -15,6 +16,7 @@ import {
   resumirPeriodo,
   rotuloEstado,
   sessoesPendentes,
+  contarCobraveis,
 } from './financeiro'
 import type { Pacote, Paciente, PagamentoSessao, Sessao } from './tipos'
 
@@ -95,6 +97,15 @@ describe('calcularSituacao', () => {
     expect(r.porSessao.get('c')?.tipo).toBe('sem-cobranca')
     expect(r.porSessao.get('d')?.tipo).toBe('nao-informado')
     expect(sessoesPendentes([sessao('b', '2026-01-02', { modo: 'avulso' })], r).map((s) => s.id)).toEqual(['b'])
+  })
+
+  it('o que está a receber leva o nome certo: falta não conta como sessão', () => {
+    const falta = { tipo: 'agendamento', situacao: 'falta' } as Agendamento
+    const s = sessao('a', '2026-01-01').dados
+    expect(contarCobraveis([])).toBe('0 sessões')
+    expect(contarCobraveis([s, falta])).toBe('1 sessão e 1 falta')
+    expect(contarCobraveis([falta, falta])).toBe('2 faltas')
+    expect(contarCobraveis([s, s, falta, { ...falta, situacao: 'cancelada' }])).toBe('2 sessões, 1 falta e 1 desmarcação')
   })
 })
 

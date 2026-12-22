@@ -6,7 +6,9 @@ import { conflitos, descreverSerie, horaValida, ocorrencias, type Modalidade } f
 import { hojeLocal } from '../../domain/datas'
 import { Campo } from '../comum'
 import { useCofre } from '../contexto'
+import { Formulario } from '../Formulario'
 import { nomeExibido } from '../Pacientes'
+import { chaveRascunho } from '../rascunho'
 import { useConfigAgenda, useDadosAgenda } from './dados'
 import { Dialogo } from './Dialogo'
 import { AvisoConflito } from './FolhaOcorrencia'
@@ -42,10 +44,10 @@ export function FormAgendar({ pacienteId, data: dataInicial, aoFechar }: { pacie
 
   return (
     <Dialogo titulo="Agendar sessão" aoFechar={aoFechar}>
-      <form
+      <Formulario
+        rascunho={chaveRascunho('agendar', pacienteId)}
         className="folha"
-        onSubmit={async (e) => {
-          e.preventDefault()
+        aoEnviar={async (e) => {
           const modalidade: Modalidade = new FormData(e.currentTarget).get('modalidade') === 'online' ? 'online' : 'presencial'
           try {
             if (fixa) {
@@ -54,14 +56,16 @@ export function FormAgendar({ pacienteId, data: dataInicial, aoFechar }: { pacie
               await cofre.salvar({ tipo: 'agendamento', pacienteId: paciente, data, hora, duracaoMin: duracao, modalidade })
             }
             aoFechar()
+            return true
           } catch (err) {
             setErro(err instanceof Error ? err.message : String(err))
+            return false
           }
         }}
       >
         {!pacienteId && (
           <Campo rotulo="Paciente">
-            <select value={paciente} onChange={(e) => setPaciente(e.target.value)} required>
+            <select name="paciente" value={paciente} onChange={(e) => setPaciente(e.target.value)} required>
               {ativas.map(([id, p]) => (
                 <option key={id} value={id}>
                   {nomeExibido(p)}
@@ -72,13 +76,13 @@ export function FormAgendar({ pacienteId, data: dataInicial, aoFechar }: { pacie
         )}
         <div className="linha">
           <Campo rotulo={fixa ? 'Primeira sessão' : 'Data'}>
-            <input type="date" value={data} onChange={(e) => setData(e.target.value)} required />
+            <input type="date" name="data" value={data} onChange={(e) => setData(e.target.value)} required />
           </Campo>
           <Campo rotulo="Hora">
-            <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} required step={300} />
+            <input type="time" name="hora" value={hora} onChange={(e) => setHora(e.target.value)} required step={300} />
           </Campo>
           <Campo rotulo="Duração (min)">
-            <input type="number" min={10} max={240} step={5} value={duracao} onChange={(e) => setDuracao(Number(e.target.value) || config.duracaoPadrao)} required />
+            <input type="number" name="duracao" min={10} max={240} step={5} value={duracao} onChange={(e) => setDuracao(Number(e.target.value) || config.duracaoPadrao)} required />
           </Campo>
           <Campo rotulo="Modalidade">
             <select name="modalidade" defaultValue="presencial">
@@ -88,7 +92,7 @@ export function FormAgendar({ pacienteId, data: dataInicial, aoFechar }: { pacie
           </Campo>
         </div>
         <Campo rotulo="Repetição" dica={fixa && data && horaValida(hora) ? `${descreverSerie({ inicio: data, hora, intervaloSemanas: Number(repeticao) })}, sem data para acabar.` : undefined}>
-          <select value={repeticao} onChange={(e) => setRepeticao(e.target.value)}>
+          <select name="repeticao" value={repeticao} onChange={(e) => setRepeticao(e.target.value)}>
             <option value="1">Toda semana (horário fixo)</option>
             <option value="2">A cada 2 semanas</option>
             <option value="0">Só esta vez</option>
@@ -102,7 +106,7 @@ export function FormAgendar({ pacienteId, data: dataInicial, aoFechar }: { pacie
           <button className="botao">Agendar</button>
         </div>
         {erro && <p className="erro">{erro}</p>}
-      </form>
+      </Formulario>
     </Dialogo>
   )
 }

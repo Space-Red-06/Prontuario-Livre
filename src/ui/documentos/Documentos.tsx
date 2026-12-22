@@ -12,7 +12,7 @@ import { SyncContexto } from '../sincronizacaoAuto'
 import { EditorDocumento, type Emissao } from './EditorDocumento'
 import { DocumentoVisual } from '../exportar/Impressao'
 import { useProfissional } from '../financeiro/dados'
-import { chaveDoDocumento } from '../rascunho'
+import { chaveRascunho, detalheComRascunho } from '../rascunho'
 import { PaginaTexto, useImpressao } from './impressao'
 import { PerfilProfissional } from './PerfilProfissional'
 import './documentos.css'
@@ -31,8 +31,8 @@ export function Documentos({ pacienteId, paciente }: { pacienteId: string; pacie
   const emitidos = useRegistros('documento', pacienteId).sort((a, b) => (a.dados.data < b.dados.data ? 1 : a.dados.data > b.dados.data ? -1 : 0))
   const nuvem = !!useContext(SyncContexto)?.relay
   // Com um documento pela metade recuperado de um bloqueio, o editor já abre.
-  const [modelo, setModelo] = useState<ModeloCFP | null>(() => ORDEM.find((m) => cofre.rascunho(chaveDoDocumento(pacienteId, m))) ?? null)
-  const [editarPerfil, setEditarPerfil] = useState(false)
+  const [modelo, setModelo] = useState<ModeloCFP | null>(() => (detalheComRascunho(cofre, 'documento', pacienteId)?.split('|')[0] as ModeloCFP | undefined) ?? null)
+  const [editarPerfil, setEditarPerfil] = useState(() => cofre.rascunho(chaveRascunho('seus-dados')) !== undefined)
   const { area, imprimirDoc } = useImpressao()
   const [aviso, setAviso] = useState<string | null>(null)
   const [verTodos, setVerTodos] = useState(false)

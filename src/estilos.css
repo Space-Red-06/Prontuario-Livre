@@ -316,8 +316,14 @@ a {
   margin-bottom: 0.75rem;
 }
 
+/* Em rem: com texto ampliado, a data inteira continua cabendo no campo. */
 .linha-form .campo {
-  flex: 1 1 160px;
+  flex: 1 1 10rem;
+}
+
+.linha-form > .aviso-discreto {
+  flex: 1 0 100%;
+  margin: 0;
 }
 
 .linha-form textarea {
@@ -364,6 +370,25 @@ a {
 /* "Salvo", junto do botão que salvou. */
 .resultado {
   margin: 0;
+}
+
+/* Quando a tela rola até aqui (ui/vista.ts), nada fica atrás do topo, das abas nem da barra de baixo. */
+.na-vista {
+  scroll-margin: calc(var(--altura-topo, 4rem) + 3.5rem) 0 1rem;
+}
+
+/* Texto que ficou por salvar em outra tela: no topo da lista e do Resumo. */
+.textos-esperando {
+  grid-column: 1 / -1;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--aviso);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+.textos-esperando p {
+  margin: 0 0 0.5rem;
 }
 
 .aviso {
@@ -691,8 +716,13 @@ a {
 }
 .grade-niveis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  /* Colunas em que os quatro níveis cabem numa linha (os limites do @container abaixo). */
+  --coluna-nivel: 17.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--coluna-nivel), 100%), 1fr));
   gap: 0.75rem;
+}
+:root:is([data-fonte='legivel'], [data-espaco='amplo']) .grade-niveis {
+  --coluna-nivel: 20.75rem;
 }
 
 .seletor-nivel {
@@ -1557,6 +1587,7 @@ textarea {
 }
 @media (max-width: 599px) {
   .acoes-paciente {
+    container-type: inline-size;
     position: fixed;
     left: 0;
     right: 0;
@@ -1573,6 +1604,9 @@ textarea {
     min-width: 0;
     padding-left: 0.4rem;
     padding-right: 0.4rem;
+  }
+  .conteudo:has(.acoes-paciente) .na-vista {
+    scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
   /* A barra fixa cobre o fim da página: o espaço fica depois do rodapé, que é o último elemento. */
   body:has(.acoes-paciente) .rodape-app {
@@ -1803,7 +1837,7 @@ textarea {
     width: 100%;
   }
 
-  /* Barra de ações: uma linha no tamanho normal; com texto ampliado, quebra em duas para nenhum botão ficar cortado. */
+  /* Barra de ações: uma linha. Com texto ampliado, os rótulos encurtam; se nem assim couber, quebra em duas. */
   .acoes-paciente > * {
     flex: 1 0 auto;
     white-space: nowrap;
@@ -1842,12 +1876,32 @@ textarea {
     display: inline;
   }
 }
-@media (max-width: 399px) {
+/* Larguras em rem: a barra responde ao tamanho do texto, e não só ao da tela. */
+.acao-curta {
+  display: none;
+}
+@container (max-width: 23.5rem) {
   .acoes-paciente .botao,
   .acoes-paciente .botao-secundario {
     font-size: 0.8125rem;
     padding-left: 0.25rem;
     padding-right: 0.25rem;
+  }
+}
+@container (max-width: 18rem) {
+  .acao-longa {
+    display: none;
+  }
+  .acao-curta {
+    display: inline;
+  }
+}
+@container (max-width: 20rem) {
+  :root:is([data-fonte='legivel'], [data-espaco='amplo']) .acao-longa {
+    display: none;
+  }
+  :root:is([data-fonte='legivel'], [data-espaco='amplo']) .acao-curta {
+    display: inline;
   }
 }
 @media (max-width: 359px) {

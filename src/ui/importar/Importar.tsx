@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState, type ChangeEvent, type DragEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react'
 import { abrirTransferencia, ehTransferencia, registrosParaNovoCofre, type ConteudoTransferencia } from '../../cofre/transferencia'
 import { SenhaIncorreta } from '../../cofre/cripto'
 import { interpretarMenstrua } from '../../domain/cadastro'
@@ -10,13 +10,27 @@ import { PRAZO_GUARDA } from '../../domain/guarda'
 import { analisarTexto, blocosParaRegistros, juntarBlocos, lerMedicacao, nomeSugerido, problemaDoBloco, ROTULO_DESTINO, separarParagrafos, type Bloco, type Destino } from '../../domain/importacao'
 import type { NivelRisco } from '../../domain/tipos'
 import { ACEITOS, extrairArquivo, FormatoNaoSuportado } from '../../importar/extrair'
-import { Campo, Secao } from '../comum'
+import { AvisoRascunho, Campo, Secao } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
 import { nomeExibido } from '../Pacientes'
+import { chaveRascunho, useRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import './importar.css'
 
 type Etapa = 'escolher' | 'lendo' | 'revisar' | 'feito' | 'senha'
+
+/** O que a conferência já tem: volta depois de um bloqueio no meio da importação. */
+interface Conferencia {
+  colado: string
+  texto: string
+  origem: string
+  avisos: string[]
+  blocos: Bloco[]
+  editado: boolean
+  modoNova: boolean
+  nomeNova: string
+  idExistente: string
+}
 
 type Par = [number, string, string]
 
@@ -73,20 +87,22 @@ function mensagemErro(e: unknown): string {
 export function Importar({ pacienteId }: { pacienteId?: string }) {
   const cofre = useCofre()
   const pacientes = useRegistros('paciente')
-  const [etapa, setEtapa] = useState<Etapa>('escolher')
+  const { recuperado, anotar, descartar } = useRascunho<Conferencia>(chaveRascunho('importar', pacienteId))
+  const [veioDeRascunho, setVeioDeRascunho] = useState(recuperado !== undefined)
+  const [etapa, setEtapa] = useState<Etapa>(recuperado?.texto ? 'revisar' : 'escolher')
   const [progresso, setProgresso] = useState<{ etapa: string; fracao?: number }>({ etapa: '' })
   const [erros, setErros] = useState<string[]>([])
-  const [avisos, setAvisos] = useState<string[]>([])
-  const [origem, setOrigem] = useState('')
-  const [texto, setTexto] = useState('')
-  const [blocos, setBlocos] = useState<Bloco[]>([])
-  const [editado, setEditado] = useState(false)
+  const [avisos, setAvisos] = useState<string[]>(recuperado?.avisos ?? [])
+  const [origem, setOrigem] = useState(recuperado?.origem ?? '')
+  const [texto, setTexto] = useState(recuperado?.texto ?? '')
+  const [blocos, setBlocos] = useState<Bloco[]>(recuperado?.blocos ?? [])
+  const [editado, setEditado] = useState(recuperado?.editado ?? false)
   const [extras, setExtras] = useState<Set<string>>(() => new Set())
-  const [modoNova, setModoNova] = useState(true)
-  const [nomeNova, setNomeNova] = useState('')
-  const [idExistente, setIdExistente] = useState('')
-  const [colando, setColando] = useState(false)
-  const [colado, setColado] = useState('')
+  const [modoNova, setModoNova] = useState(recuperado?.modoNova ?? true)
+  const [nomeNova, setNomeNova] = useState(recuperado?.nomeNova ?? '')
+  const [idExistente, setIdExistente] = useState(recuperado?.idExistente ?? '')
+  const [colando, setColando] = useState(!!recuperado?.colado)
+  const [colado, setColado] = useState(recuperado?.colado ?? '')
   const [arrastando, setArrastando] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [erroRevisao, setErroRevisao] = useState<string | null>(null)
@@ -96,6 +112,12 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
   const [conteudoTransf, setConteudoTransf] = useState<ConteudoTransferencia | null>(null)
   const [resultado, setResultado] = useState<{ pid: string; texto: string } | null>(null)
   const toque = window.matchMedia?.('(pointer: coarse)')?.matches ?? false
+
+  useEffect(() => {
+    if (etapa !== 'escolher' && etapa !== 'revisar') return
+    const nada = etapa === 'escolher' && !colado.trim()
+    anotar(() => (nada ? null : { colado, texto: etapa === 'revisar' ? texto : '', origem, avisos, blocos, editado, modoNova, nomeNova, idExistente }))
+  }, [anotar, etapa, colado, texto, origem, avisos, blocos, editado, modoNova, nomeNova, idExistente])
 
   const usarNova = !pacienteId && modoNova
   const ativos = blocos.filter((b) => b.destino !== 'ignorar')
@@ -115,6 +137,7 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
   }
 
   function limpar() {
+    setVeioDeRascunho(false)
     setBlocos([])
     setTexto('')
     setErros([])
@@ -274,6 +297,8 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
       const r = blocosParaRegistros(blocos, pid, paciente, origem, hojeLocal())
       if (r.paciente) await cofre.salvar(r.paciente, pid)
       for (const reg of r.registros) await cofre.salvar(reg)
+      descartar()
+      setVeioDeRascunho(false)
       setResultado({ pid, texto: `Importado: ${resumo}.` })
       setEtapa('feito')
     } catch (e) {
@@ -325,6 +350,8 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
         </button>
         {pacienteId ? <h2>Importar anotações</h2> : <h1>Importar</h1>}
       </header>
+
+      {veioDeRascunho && (etapa === 'escolher' || etapa === 'revisar') && <AvisoRascunho />}
 
       {etapa === 'escolher' && (
         <>

@@ -28,6 +28,20 @@ export function descricaoCobravel(c: Cobravel): string {
   return c.situacao === 'cancelada' ? 'Desmarcação cobrada' : 'Falta cobrada'
 }
 
+/** "2 sessões e 1 falta": o que está sendo cobrado, pelo nome certo. */
+export function contarCobraveis(itens: Cobravel[]): string {
+  const n = (f: (c: Cobravel) => boolean) => itens.filter(f).length
+  const sessoes = n((c) => c.tipo === 'sessao')
+  const desmarcacoes = n((c) => c.tipo !== 'sessao' && c.situacao === 'cancelada')
+  const faltas = itens.length - sessoes - desmarcacoes
+  const partes = [
+    sessoes || !itens.length ? `${sessoes} ${sessoes === 1 ? 'sessão' : 'sessões'}` : '',
+    faltas ? `${faltas} ${faltas === 1 ? 'falta' : 'faltas'}` : '',
+    desmarcacoes ? `${desmarcacoes} ${desmarcacoes === 1 ? 'desmarcação' : 'desmarcações'}` : '',
+  ].filter(Boolean)
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0]
+}
+
 /**
  * Regras de pagamento. Valores sempre em centavos (inteiros) para não acumular erro de arredondamento.
  * Recebido conta pela data do pagamento (regime de caixa, como no Carnê-Leão e no Receita Saúde);
@@ -362,7 +376,7 @@ export function nomePeriodo(periodo: string): string {
   return `${MESES[Number(m) - 1]} de ${a}`
 }
 
-function formatarDiaCurto(dia: DiaISO): string {
+export function formatarDiaCurto(dia: DiaISO): string {
   const [, m, d] = dia.split('-')
   return `${d}/${m}`
 }

@@ -12,10 +12,13 @@ import { AgendaDeHoje } from './agenda/AgendaDeHoje'
 import { Campo, Secao, Vazio } from './comum'
 import { criarPacienteExemplo } from '../domain/exemplo'
 import { useCofre, useRegistros } from './contexto'
+import { Formulario } from './Formulario'
 import { Instalacao } from './Instalacao'
 import { LembreteBackup } from './LembreteBackup'
 import { ehDesktop, ehInstalado } from './plataforma'
+import { chaveRascunho, textosEsperando } from './rascunho'
 import { ir } from './rotas'
+import { TextosEsperando } from './TextosEsperando'
 
 export function nomeExibido(p: Paciente): string {
   return p.nomeSocial || p.nome
@@ -28,13 +31,13 @@ export function Pacientes() {
   const sessoes = useRegistros('sessao')
   const alertas = useRegistros('alerta')
   const [busca, setBusca] = useState('')
-  const [criando, setCriando] = useState(false)
+  const [criando, setCriando] = useState(() => cofre.rascunho(chaveRascunho('cadastro')) !== undefined)
   const [verEncerradas, setVerEncerradas] = useState(false)
   const hoje = hojeLocal()
 
   const termo = nomeComparavel(busca)
   const lista = pacientes
-    .filter((p) => (verEncerradas ? true : p.dados.status === 'ativa'))
+    .filter((p) => verEncerradas || p.dados.status === 'ativa' || textosEsperando(cofre, p.id).length > 0)
     .filter((p) => !termo || nomeComparavel(`${p.dados.nome} ${p.dados.nomeSocial ?? ''}`).includes(termo))
     .sort((a, b) => nomeExibido(a.dados).localeCompare(nomeExibido(b.dados), 'pt-BR'))
 
@@ -52,13 +55,14 @@ export function Pacientes() {
         </div>
       </div>
 
+      {!criando && <TextosEsperando />}
       {pacientes.length > 0 && <LembreteBackup />}
 
       {criando && (
-        <form
+        <Formulario
+          rascunho={chaveRascunho('cadastro')}
           className="cartao"
-          onSubmit={async (e) => {
-            e.preventDefault()
+          aoEnviar={async (e) => {
             const d = new FormData(e.currentTarget)
             const id = await cofre.salvar({
               tipo: 'paciente',
@@ -68,6 +72,7 @@ export function Pacientes() {
               status: 'ativa',
             })
             ir(`/paciente/${id}/ficha`)
+            return true
           }}
         >
           <Campo rotulo="Nome civil">
@@ -80,7 +85,7 @@ export function Pacientes() {
           <div className="acoes">
             <button className="botao">Criar e abrir ficha</button>
           </div>
-        </form>
+        </Formulario>
       )}
 
       <AgendaDeHoje />
@@ -121,6 +126,7 @@ export function Pacientes() {
                 <button type="button" className="cartao-paciente" onClick={() => ir(`/paciente/${id}`)}>
                   <span className="nome">{nomeExibido(p)}</span>
                   <span className="detalhes">
+                    {textosEsperando(cofre, id).length > 0 && <span className="selo selo-pendente">Texto não salvo</span>}
                     {p.status === 'encerrada' && <span className="selo">Encerrada</span>}
                     {estado?.tipo === 'ativo' && (
                       <span className={`selo selo-fase fase-borda-${estado.fase}`}>

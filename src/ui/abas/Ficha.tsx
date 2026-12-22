@@ -15,6 +15,8 @@ import { useCofre, useRegistros } from '../contexto'
 import { ir } from '../rotas'
 import { Documentos } from '../documentos/Documentos'
 import { ajustarDose } from '../../domain/medicacao'
+import { Formulario } from '../Formulario'
+import { chaveRascunho, detalheComRascunho } from '../rascunho'
 
 export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: Paciente }) {
   const cofre = useCofre()
@@ -23,24 +25,24 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
   const alertas = useRegistros('alerta', pacienteId)
   const [salvo, setSalvo] = useState(false)
   const [erroWhatsApp, setErroWhatsApp] = useState<string | null>(null)
-  const [ajustando, setAjustando] = useState<string | null>(null)
+  const [ajustando, setAjustando] = useState<string | null>(() => detalheComRascunho(cofre, 'dose', pacienteId) ?? null)
   const hoje = hojeLocal()
   const ordenadas = [...medicacoes].sort((a, b) => Number(!!a.dados.fim) - Number(!!b.dados.fim) || a.dados.nome.localeCompare(b.dados.nome, 'pt-BR'))
 
   return (
     <div>
       <Secao titulo="Identificação e demanda">
-        <form
+        <Formulario
+          rascunho={chaveRascunho('ficha', pacienteId)}
           className="cartao"
           onChange={() => setSalvo(false)}
-          onSubmit={async (e) => {
-            e.preventDefault()
+          aoEnviar={async (e) => {
             const f = lerFormulario(e.currentTarget)
             const ciclo = interpretarMenstrua(f.menstrua as Menstrua | undefined, f.escolha)
             const whatsapp = f.whatsapp ? numeroWhatsApp(f.whatsapp) : undefined
             if (whatsapp === null) {
               setErroWhatsApp('Não reconheci o número de WhatsApp. Inclua o DDD, por exemplo (11) 98765-4321.')
-              return
+              return false
             }
             setErroWhatsApp(null)
             await cofre.salvar(
@@ -62,6 +64,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               pacienteId,
             )
             setSalvo(true)
+            return true
           }}
         >
           <div className="linha">
@@ -106,21 +109,22 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               {erroWhatsApp}
             </p>
           )}
-        </form>
+        </Formulario>
       </Secao>
 
       <Secao titulo="Medicações">
         <details className="adicionar" open={medicacoes.length === 0}>
           <summary className="botao-secundario">+ Adicionar medicação</summary>
-        <form
+        <Formulario
+          rascunho={chaveRascunho('medicacao', pacienteId)}
           className="linha-form"
-          onSubmit={async (e) => {
-            e.preventDefault()
+          aoEnviar={async (e) => {
             const form = e.currentTarget
             const f = lerFormulario(form)
-            if (!f.nome) return
+            if (!f.nome) return false
             await cofre.salvar({ tipo: 'medicacao', pacienteId, nome: f.nome, dose: f.dose ?? '', frequencia: f.frequencia, prescritor: f.prescritor, inicio: f.inicio, observacao: f.observacao })
             form.reset()
+            return true
           }}
         >
           <Campo rotulo="Medicamento">
@@ -139,7 +143,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
             <input type="date" name="inicio" defaultValue={hoje} />
           </Campo>
           <button className="botao-secundario">Adicionar</button>
-        </form>
+        </Formulario>
         <p className="txt-fraco nota">O app reconhece algumas interações com a fase reprodutiva pelo nome digitado; não ver alerta não garante que não haja interação.</p>
         </details>
         <p className="txt-fraco nota">Mudou a dose? Use “Ajustar dose”: a linha atual termina na véspera, a nova começa na data e a mudança aparece no gráfico de humor.</p>
@@ -172,13 +176,13 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
                   Excluir
                 </button>
                 {ajustando === id && (
-                  <form
+                  <Formulario
+                    rascunho={chaveRascunho('dose', pacienteId, id)}
                     className="linha-form ajuste-dose"
                     aria-label={`Ajustar dose de ${m.nome}`}
-                    onSubmit={async (e) => {
-                      e.preventDefault()
+                    aoEnviar={async (e) => {
                       const f = lerFormulario(e.currentTarget)
-                      if (!f.dose || !f.data) return
+                      if (!f.dose || !f.data) return false
                       const r = ajustarDose(m, { dose: f.dose, frequencia: f.frequencia ?? '', data: f.data })
                       if (r.tipo === 'mesma-linha') {
                         await cofre.salvar(r.atualizada, id)
@@ -188,6 +192,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
                         await cofre.salvar(r.antiga, id)
                       }
                       setAjustando(null)
+                      return true
                     }}
                   >
                     <Campo rotulo="Nova dose">
@@ -205,7 +210,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
                         Cancelar
                       </button>
                     </div>
-                  </form>
+                  </Formulario>
                 )}
               </li>
             ))}
@@ -216,15 +221,16 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
       <Secao titulo="Alergias">
         <details className="adicionar" open={alergias.length === 0}>
           <summary className="botao-secundario">+ Adicionar alergia</summary>
-        <form
+        <Formulario
+          rascunho={chaveRascunho('alergia', pacienteId)}
           className="linha-form"
-          onSubmit={async (e) => {
-            e.preventDefault()
+          aoEnviar={async (e) => {
             const form = e.currentTarget
             const f = lerFormulario(form)
-            if (!f.substancia) return
+            if (!f.substancia) return false
             await cofre.salvar({ tipo: 'alergia', pacienteId, substancia: f.substancia, reacao: f.reacao, gravidade: f.gravidade as Alergia['gravidade'] })
             form.reset()
+            return true
           }}
         >
           <Campo rotulo="Substância">
@@ -242,7 +248,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
             </select>
           </Campo>
           <button className="botao-secundario">Adicionar</button>
-        </form>
+        </Formulario>
         </details>
         {alergias.length === 0 ? (
           <Vazio>Nenhuma alergia registrada.</Vazio>
@@ -263,15 +269,16 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
       <Secao titulo="Observações e alertas">
         <details className="adicionar" open={alertas.length === 0}>
           <summary className="botao-secundario">+ Adicionar observação</summary>
-        <form
+        <Formulario
+          rascunho={chaveRascunho('observacao', pacienteId)}
           className="linha-form"
-          onSubmit={async (e) => {
-            e.preventDefault()
+          aoEnviar={async (e) => {
             const form = e.currentTarget
             const f = lerFormulario(form)
-            if (!f.texto) return
+            if (!f.texto) return false
             await cofre.salvar({ tipo: 'alerta', pacienteId, texto: f.texto, categoria: (f.categoria as Alerta['categoria']) ?? 'clinico', fixado: f.fixado === 'on' })
             form.reset()
+            return true
           }}
         >
           <Campo rotulo="Observação">
@@ -288,7 +295,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
             <input type="checkbox" name="fixado" defaultChecked /> Fixar no topo
           </label>
           <button className="botao-secundario">Adicionar</button>
-        </form>
+        </Formulario>
         </details>
         {alertas.length === 0 ? (
           <Vazio>Nenhuma observação.</Vazio>
@@ -331,14 +338,15 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
             </button>
           </div>
         ) : (
-          <form
+          <Formulario
+            rascunho={chaveRascunho('encerramento', pacienteId)}
             className="linha-form"
-            onSubmit={async (e) => {
-              e.preventDefault()
+            aoEnviar={async (e) => {
               const f = lerFormulario(e.currentTarget)
-              if (!f.motivo || !confirm('Encerrar o acompanhamento? O prontuário continua guardado.')) return
+              if (!f.motivo || !confirm('Encerrar o acompanhamento? O prontuário continua guardado.')) return false
               await cofre.salvar({ ...paciente, status: 'encerrada', encerramento: { data: f.data ?? hoje, motivo: f.motivo, encaminhamento: f.encaminhamento } }, pacienteId)
               ir(`/paciente/${pacienteId}`)
+              return true
             }}
           >
             <Campo rotulo="Data">
@@ -353,7 +361,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
             <div className="acoes">
               <button className="botao-secundario">Encerrar acompanhamento</button>
             </div>
-          </form>
+          </Formulario>
         )}
       </Secao>
 

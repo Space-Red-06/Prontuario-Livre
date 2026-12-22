@@ -105,11 +105,13 @@ export function PacienteDetalhe({ id, aba = 'resumo' }: { id: string; aba?: stri
       </header>
 
       <nav className="acoes-paciente" aria-label="Registrar">
-        <button type="button" className="botao" onClick={() => irSeguro(`/paciente/${id}/sessoes?nova=1&t=${Date.now()}`, 'sessoes')}>
-          Nova sessão
+        <button type="button" className="botao" aria-label="Nova sessão" onClick={() => irSeguro(`/paciente/${id}/sessoes?nova=1&t=${Date.now()}`, 'sessoes')}>
+          <span className="acao-longa">Nova sessão</span>
+          <span className="acao-curta">Sessão</span>
         </button>
-        <button type="button" className="botao-secundario" onClick={() => irSeguro(`/paciente/${id}/ciclo?registrar=dia&t=${Date.now()}`, 'ciclo')}>
-          Registrar dia
+        <button type="button" className="botao-secundario" aria-label="Registrar dia" onClick={() => irSeguro(`/paciente/${id}/ciclo?registrar=dia&t=${Date.now()}`, 'ciclo')}>
+          <span className="acao-longa">Registrar dia</span>
+          <span className="acao-curta">Dia</span>
         </button>
         {p.acompanharCiclo && (
           <button type="button" className="botao-secundario" onClick={() => irSeguro(`/paciente/${id}/ciclo?foco=menstruacao&t=${Date.now()}`, 'ciclo')}>

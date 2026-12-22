@@ -30,7 +30,7 @@ import {
 import type { AplicacaoEscala, Paciente, Sessao } from '../../domain/tipos'
 import { AvisoRascunho, Campo } from '../comum'
 import { DocumentoVisual } from '../exportar/Impressao'
-import { chaveDoDocumento, useEstadoComRascunho } from '../rascunho'
+import { chaveRascunho, useEstadoComRascunho } from '../rascunho'
 
 export interface Emissao {
   doc: Documento
@@ -63,12 +63,14 @@ type Aviso = { texto: string; bloqueia?: boolean }
 interface PropsModelo extends PropsEditor {
   ctx: ContextoDoc
   setData: (d: DiaISO) => void
+  /** A data veio de um rascunho. */
+  comData: boolean
 }
 
 /** Editor de um documento CFP: campos do modelo, prévia da página e emissão (cópia no prontuário + impressão). */
 export function EditorDocumento(props: PropsEditor) {
-  const [data, setData] = useState(props.hoje)
-  const p: PropsModelo = { ...props, ctx: { paciente: props.paciente, profissional: props.profissional, data }, setData }
+  const [data, setData, comData] = useEstadoComRascunho(chaveRascunho('documento', props.pacienteId, `${props.modelo}|data`), () => props.hoje)
+  const p: PropsModelo = { ...props, ctx: { paciente: props.paciente, profissional: props.profissional, data }, setData, comData }
   if (props.modelo === 'declaracao') return <EditorDeclaracao {...p} />
   if (props.modelo === 'relatorio') return <EditorRelatorio {...p} />
   if (props.modelo === 'contrato') return <EditorContrato {...p} />
@@ -106,7 +108,7 @@ function Moldura({
   children: ReactNode
 }) {
   const { modelo, ctx, setData, faltasCarimbo } = props
-  const [destinatario, setDestinatario] = useState('')
+  const [destinatario, setDestinatario, comDestinatario] = useEstadoComRascunho(chaveRascunho('documento', props.pacienteId, `${modelo}|destinatario`), () => '')
   const [previa, setPrevia] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const bloqueios = [...(faltasCarimbo.length ? [{ texto: `Preencha ${faltasCarimbo.join(' e ')} em Seus dados: vão no carimbo.`, bloqueia: true }] : []), ...avisos.filter((a) => a.bloqueia)]
@@ -143,7 +145,7 @@ function Moldura({
         </button>
       </header>
 
-      {recuperado && <AvisoRascunho />}
+      {(recuperado || comDestinatario || props.comData) && <AvisoRascunho />}
 
       <div className="editor-doc-corpo">
         <div className="editor-doc-campos">
@@ -158,7 +160,7 @@ function Moldura({
           {children}
         </div>
 
-        <div className="editor-doc-previa" data-aberta={previa || undefined}>
+        <div className="editor-doc-previa" data-aberta={previa || undefined} tabIndex={0} role="region" aria-label="Como fica o documento">
           <p className="txt-fraco nota previa-rotulo">Como fica o documento</p>
           <div className="previa-moldura">
             <DocumentoVisual doc={doc} nivel={4} />
@@ -237,7 +239,7 @@ function SecoesEditaveis({
 function EditorDeclaracao(props: PropsModelo) {
   const { ctx, sessoes, hoje } = props
   const [{ c, texto }, guardar, recuperado] = useEstadoComRascunho<{ c: CamposDeclaracao; texto: string | null }>(
-    chaveDoDocumento(props.pacienteId, props.modelo),
+    chaveRascunho('documento', props.pacienteId, props.modelo),
     () => ({ c: camposDeclaracaoIniciais(sessoes, hoje), texto: null }),
   )
   const setTexto = (novo: string | null) => guardar({ c, texto: novo })
@@ -334,7 +336,7 @@ function EditorDeclaracao(props: PropsModelo) {
 
 function EditorRelatorio(props: PropsModelo) {
   const { ctx, sessoes, aplicacoes } = props
-  const [c, setC, recuperado] = useEstadoComRascunho<CamposRelatorio>(chaveDoDocumento(props.pacienteId, props.modelo), () => ({
+  const [c, setC, recuperado] = useEstadoComRascunho<CamposRelatorio>(chaveRascunho('documento', props.pacienteId, props.modelo), () => ({
     solicitante: '',
     finalidade: '',
     demanda: ctx.paciente.demanda ?? '',
@@ -391,7 +393,7 @@ function EditorRelatorio(props: PropsModelo) {
 function EditorContrato(props: PropsModelo) {
   const { ctx, sessoes } = props
   const [{ c, editadas }, guardar, recuperado] = useEstadoComRascunho<{ c: CamposContrato; editadas: Secoes | null }>(
-    chaveDoDocumento(props.pacienteId, props.modelo),
+    chaveRascunho('documento', props.pacienteId, props.modelo),
     () => ({ c: camposContratoIniciais(sessoes), editadas: null }),
   )
   const setEditadas = (novas: Secoes | null) => guardar({ c, editadas: novas })
@@ -454,7 +456,7 @@ function EditorContrato(props: PropsModelo) {
 function EditorTermo(props: PropsModelo) {
   const { ctx, sessoes, aplicacoes, nuvem } = props
   const [{ c, editadas }, guardar, recuperado] = useEstadoComRascunho<{ c: CamposTermo; editadas: Secoes | null }>(
-    chaveDoDocumento(props.pacienteId, props.modelo),
+    chaveRascunho('documento', props.pacienteId, props.modelo),
     () => ({ c: { sincronizacaoNuvem: nuvem, escalas: aplicacoes.length > 0, online: sessoes.some((s) => s.modalidade === 'online') }, editadas: null }),
   )
   const setEditadas = (novas: Secoes | null) => guardar({ c, editadas: novas })

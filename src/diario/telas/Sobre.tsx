@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DadosConvite } from '../../convite/link'
 import { mudancasDoTermo, rotulosModulos } from '../../convite/termo'
 import { formatarDia } from '../../domain/datas'
@@ -12,7 +12,16 @@ import { Termo } from './BoasVindas'
 import { Instalar } from './Instalar'
 import { URL_CODIGO, URL_LICENCA } from '../../ui/Sobre'
 
-export function Sobre({ diario, conviteNovo, aoDescartarConvite, aoSair }: { diario: Diario; conviteNovo: DadosConvite | null; aoDescartarConvite: () => void; aoSair: () => void }) {
+interface Props {
+  diario: Diario
+  /** `termo`: veio do aviso em Registrar para ler o que mudou. */
+  foco?: string
+  conviteNovo: DadosConvite | null
+  aoDescartarConvite: () => void
+  aoSair: () => void
+}
+
+export function Sobre({ diario, foco, conviteNovo, aoDescartarConvite, aoSair }: Props) {
   const c = diario.config
   const quem = c.nomeProfissional || 'quem acompanha você'
   const mudancas = mudancasDoTermo(versaoAceita(c))
@@ -33,6 +42,14 @@ export function Sobre({ diario, conviteNovo, aoDescartarConvite, aoSair }: { dia
     return diario.inscrever(() => void atualizar())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diario])
+
+  const termoRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (foco !== 'termo' || !termoRef.current) return
+    termoRef.current.scrollIntoView({ block: 'start' })
+    termoRef.current.focus({ preventScroll: true })
+    void diario.marcarTermoVisto()
+  }, [diario, foco])
 
   async function sair(motivo: string) {
     if (!confirm(motivo)) return
@@ -105,7 +122,7 @@ export function Sobre({ diario, conviteNovo, aoDescartarConvite, aoSair }: { dia
       </section>
 
       {mudancas.length > 0 && (
-        <section className="d-cartao" aria-label="Mudança no termo">
+        <section ref={termoRef} tabIndex={-1} className="d-cartao" aria-label="Mudança no termo">
           <h2>O termo mudou depois do seu aceite</h2>
           {mudancas.map((m) => (
             <p key={m}>{m}</p>

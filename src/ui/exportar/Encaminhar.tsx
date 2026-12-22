@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Documento } from '../../domain/relatorio'
 import { useProfissional } from '../financeiro/dados'
 import { SeusDados } from '../financeiro/SeusDados'
@@ -21,7 +21,7 @@ import {
 import { AvisoRascunho, Campo, Secao, baixarArquivo } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
 import { nomeExibido } from '../Pacientes'
-import { useEstadoComRascunho } from '../rascunho'
+import { chaveRascunho, useEstadoComRascunho, useRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import { DocumentoVisual, Impressao } from './Impressao'
 import { imprimir, paginaHtml } from './imprimir'
@@ -68,8 +68,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   const diario = useRegistros('diario', pacienteId)
   const documentos = useRegistros('documento', pacienteId)
 
-  // As correções feitas direto na prévia não entram no rascunho, só os campos.
-  const [textos, guardarTextos, recuperado] = useEstadoComRascunho<TextosEncaminhar>(`encaminhar|${pacienteId}`, () => ({
+  const [textos, guardarTextos, recuperado] = useEstadoComRascunho<TextosEncaminhar>(chaveRascunho('encaminhar', pacienteId), () => ({
     finalidade: 'psiquiatra',
     partes: PARTES_POR_FINALIDADE.psiquiatra,
     destinatario: '',
@@ -84,10 +83,16 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   const [aviso, setAviso] = useState<string | null>(null)
   // Depois da primeira correção na prévia, o documento fica congelado e as opções travam: refazer a prévia
   // (ou um render novo, como a sincronização chegando) apagaria o que foi escrito nela.
-  const [congelado, setCongelado] = useState<Documento | null>(null)
+  const correcoes = useRascunho<{ doc: Documento; html: string }>(chaveRascunho('encaminhar', pacienteId, 'previa'))
+  const [congelado, setCongelado] = useState<Documento | null>(correcoes.recuperado?.doc ?? null)
   const [versaoPrevia, setVersaoPrevia] = useState(0)
   const [htmlImpressao, setHtmlImpressao] = useState('')
   const previaRef = useRef<HTMLDivElement>(null)
+  const { recuperado: corrigido } = correcoes
+  useLayoutEffect(() => {
+    const pagina = previaRef.current?.firstElementChild
+    if (corrigido && pagina) pagina.innerHTML = sanitizarHtml(corrigido.html)
+  }, [corrigido])
   // Imprimir, baixar e copiar o mesmo documento atualizam uma só cópia; mudar o conteúdo cria outra.
   const copiaRef = useRef<{ id: string; chave: string } | null>(null)
 
@@ -129,9 +134,17 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   )
   const chavePrevia = JSON.stringify([finalidade, partes, destinatario, motivo, analise, desde, ate])
 
+  function aoCorrigir() {
+    const pagina = previaRef.current?.firstElementChild
+    const original = congelado ?? doc
+    setCongelado(original)
+    if (pagina) correcoes.anotar(() => ({ doc: original, html: pagina.innerHTML }))
+  }
+
   function recomecar() {
     if (!confirm('Recomeçar o texto? As correções feitas na prévia serão perdidas.')) return
     setCongelado(null)
+    correcoes.descartar()
     setVersaoPrevia((v) => v + 1)
   }
 
@@ -221,7 +234,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
         <h2>Encaminhar ou exportar</h2>
       </header>
 
-      {recuperado && <AvisoRascunho />}
+      {(recuperado || corrigido) && <AvisoRascunho />}
       {congelado && (
         <div className="encaminhar-aviso encaminhar-travado" role="status">
           <p>Você corrigiu o texto da prévia, então as opções ficam travadas para não apagar as correções.</p>
@@ -302,7 +315,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
       <Secao titulo="Prévia">
         <p className="nota txt-fraco">Você pode corrigir o texto direto na prévia. Depois da primeira correção, as opções acima ficam travadas.</p>
         <p className="nota txt-fraco">O PDF, o arquivo e o texto copiado saem sem cifra: guarde e envie como prontuário.</p>
-        <div ref={previaRef} key={`${chavePrevia}:${versaoPrevia}`} onInput={() => setCongelado((c) => c ?? doc)}>
+        <div ref={previaRef} key={`${chavePrevia}:${versaoPrevia}`} onInput={aoCorrigir}>
           <DocumentoVisual doc={congelado ?? doc} editavel nivel={3} />
         </div>
         <div className="acoes encaminhar-acoes">

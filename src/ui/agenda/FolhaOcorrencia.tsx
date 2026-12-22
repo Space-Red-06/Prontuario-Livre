@@ -28,7 +28,9 @@ import { somarDias } from '../../domain/datas'
 import { formatarWhatsApp, linkWhatsApp, montarMensagem } from '../../domain/lembrete'
 import { Campo } from '../comum'
 import { useCofre } from '../contexto'
+import { Formulario } from '../Formulario'
 import { nomeExibido } from '../Pacientes'
+import { chaveRascunho, detalheComRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import { desfazerMarcacao, quandoCompleto, salvarMudanca, salvarRegistro, useConfigAgenda, useDadosAgenda, whatsappDaPaciente, type DadosAgendaUI } from './dados'
 import { Dialogo } from './Dialogo'
@@ -61,7 +63,10 @@ export function FolhaOcorrencia({ ocorrencia: o, aoFechar }: { ocorrencia: Ocorr
   const cofre = useCofre()
   const config = useConfigAgenda()
   const dados = useDadosAgenda()
-  const [modo, setModo] = useState<Modo>('menu')
+  const [modo, setModo] = useState<Modo>(() => {
+    const [chave, aberto] = detalheComRascunho(cofre, 'ocorrencia', o.pacienteId)?.split('|') ?? []
+    return chave === o.chave ? (aberto as Modo) : 'menu'
+  })
   const [erro, setErro] = useState<string | null>(null)
   const p = dados.fichas.get(o.pacienteId)
   const nome = p ? nomeExibido(p) : 'Paciente'
@@ -78,13 +83,15 @@ export function FolhaOcorrencia({ ocorrencia: o, aoFechar }: { ocorrencia: Ocorr
     setModo('menu')
   }
 
-  const feito = async (acao: () => Promise<unknown>) => {
+  const feito = async (acao: () => Promise<unknown>): Promise<boolean> => {
     try {
       setErro(null)
       await acao()
       aoFechar()
+      return true
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e))
+      return false
     }
   }
 
@@ -223,13 +230,13 @@ export function FolhaOcorrencia({ ocorrencia: o, aoFechar }: { ocorrencia: Ocorr
           serie={serie.dados}
           erro={erro}
           aoVoltar={voltar}
-          aoSalvar={(nova) => {
+          aoSalvar={async (nova) => {
             const desde = o.ocorrencia ?? o.data
             const { antiga, nova: novaSerie } = dividirSerie(serie.dados, desde, nova)
             const novaId = crypto.randomUUID()
             const plano = planoAoMudarSerie(dados.agendamentos, serie.id, desde, { id: novaId, dados: novaSerie })
-            if (!confirmarPlano(plano)) return
-            void feito(async () => {
+            if (!confirmarPlano(plano)) return false
+            return feito(async () => {
               await cofre.salvar(novaSerie, novaId)
               await aplicarPlano(cofre, plano)
               if (antiga) await cofre.salvar(antiga, serie.id)
@@ -245,10 +252,10 @@ export function FolhaOcorrencia({ ocorrencia: o, aoFechar }: { ocorrencia: Ocorr
           serie={serie}
           erro={erro}
           aoVoltar={voltar}
-          aoSalvar={(ultima) => {
+          aoSalvar={async (ultima) => {
             const plano = planoAoMudarSerie(dados.agendamentos, serie.id, somarDias(ultima, 1))
-            if (!confirmarPlano(plano)) return
-            void feito(async () => {
+            if (!confirmarPlano(plano)) return false
+            return feito(async () => {
               await aplicarPlano(cofre, plano)
               await (ultima < serie.dados.inicio ? cofre.excluir(serie.id) : cofre.salvar({ ...serie.dados, fim: ultima }, serie.id))
             })
@@ -295,37 +302,37 @@ function SeletorModalidade({ padrao }: { padrao: Modalidade }) {
   )
 }
 
+const chaveDaFolha = (o: Ocorrencia, modo: Modo) => chaveRascunho('ocorrencia', o.pacienteId, `${o.chave}|${modo}`)
+
 const lerModalidade = (form: HTMLFormElement): Modalidade => (new FormData(form).get('modalidade') === 'online' ? 'online' : 'presencial')
 
-function FormRemarcar({ o, dados, erro, aoVoltar, aoSalvar }: { o: Ocorrencia; dados: DadosAgendaUI; erro: string | null; aoVoltar: () => void; aoSalvar: (data: string, hora: string, duracao: number, modalidade: Modalidade) => void }) {
+function FormRemarcar({ o, dados, erro, aoVoltar, aoSalvar }: { o: Ocorrencia; dados: DadosAgendaUI; erro: string | null; aoVoltar: () => void; aoSalvar: (data: string, hora: string, duracao: number, modalidade: Modalidade) => Promise<boolean> }) {
   const [data, setData] = useState(o.data)
   const [hora, setHora] = useState(o.hora)
   const [duracao, setDuracao] = useState(o.duracaoMin)
   const choques = horaValida(hora) && data ? conflitos(ocorrencias(dados, data, data), data, hora, duracao, o.chave) : []
   return (
-    <form
+    <Formulario
+      rascunho={chaveDaFolha(o, 'remarcar')}
       className="folha"
-      onSubmit={(e) => {
-        e.preventDefault()
-        aoSalvar(data, hora, duracao, lerModalidade(e.currentTarget))
-      }}
+      aoEnviar={(e) => aoSalvar(data, hora, duracao, lerModalidade(e.currentTarget))}
     >
       <div className="linha">
         <Campo rotulo="Nova data">
-          <input type="date" value={data} onChange={(e) => setData(e.target.value)} required />
+          <input type="date" name="data" value={data} onChange={(e) => setData(e.target.value)} required />
         </Campo>
         <Campo rotulo="Hora">
-          <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} required step={300} />
+          <input type="time" name="hora" value={hora} onChange={(e) => setHora(e.target.value)} required step={300} />
         </Campo>
         <Campo rotulo="Duração (min)">
-          <input type="number" min={10} max={240} step={5} value={duracao} onChange={(e) => setDuracao(Number(e.target.value) || o.duracaoMin)} required />
+          <input type="number" name="duracao" min={10} max={240} step={5} value={duracao} onChange={(e) => setDuracao(Number(e.target.value) || o.duracaoMin)} required />
         </Campo>
         <SeletorModalidade padrao={o.modalidade} />
       </div>
       {choques.length > 0 && <AvisoConflito choques={choques} dados={dados} />}
       {o.serieId && <p className="txt-fraco nota">Só esta semana muda. O horário fixo continua o mesmo.</p>}
       <Acoes aoVoltar={aoVoltar} rotulo="Salvar remarcação" erro={erro} />
-    </form>
+    </Formulario>
   )
 }
 
@@ -336,7 +343,7 @@ interface Ausencia {
   avisoEm?: string
 }
 
-function FormAusencia({ tipo, o, config, erro, aoVoltar, aoSalvar }: { tipo: 'falta' | 'cancelada'; o: Ocorrencia; config: ConfigAgenda; erro: string | null; aoVoltar: () => void; aoSalvar: (m: Ausencia) => void }) {
+function FormAusencia({ tipo, o, config, erro, aoVoltar, aoSalvar }: { tipo: 'falta' | 'cancelada'; o: Ocorrencia; config: ConfigAgenda; erro: string | null; aoVoltar: () => void; aoSalvar: (m: Ausencia) => Promise<boolean> }) {
   const [quem, setQuem] = useState<'paciente' | 'profissional'>('paciente')
   const [avisoEm, setAvisoEm] = useState(agoraLocalIso())
   const [cobrar, setCobrar] = useState<boolean | null>(null)
@@ -344,12 +351,12 @@ function FormAusencia({ tipo, o, config, erro, aoVoltar, aoSalvar }: { tipo: 'fa
   const sugerido = sugerirCobranca(tipo, config, { canceladaPor: quem, horasAviso: horas })
   const cobrarFinal = cobrar ?? sugerido
   return (
-    <form
+    <Formulario
+      rascunho={chaveDaFolha(o, tipo === 'falta' ? 'falta' : 'cancelar')}
       className="folha"
-      onSubmit={(e) => {
-        e.preventDefault()
+      aoEnviar={(e) => {
         const motivo = String(new FormData(e.currentTarget).get('motivo') ?? '').trim() || undefined
-        aoSalvar({ motivo, cobrar: cobrarFinal, ...(tipo === 'cancelada' ? { canceladaPor: quem, avisoEm: quem === 'paciente' ? avisoEm : undefined } : {}) })
+        return aoSalvar({ motivo, cobrar: cobrarFinal, ...(tipo === 'cancelada' ? { canceladaPor: quem, avisoEm: quem === 'paciente' ? avisoEm : undefined } : {}) })
       }}
     >
       {tipo === 'cancelada' && (
@@ -357,15 +364,15 @@ function FormAusencia({ tipo, o, config, erro, aoVoltar, aoSalvar }: { tipo: 'fa
           <fieldset className="grupo-opcoes">
             <legend className="campo-rotulo">Quem desmarcou</legend>
             <label className="opcao">
-              <input type="radio" name="quem" checked={quem === 'paciente'} onChange={() => setQuem('paciente')} /> A paciente desmarcou
+              <input type="radio" name="quem" value="paciente" checked={quem === 'paciente'} onChange={() => setQuem('paciente')} /> A paciente desmarcou
             </label>
             <label className="opcao">
-              <input type="radio" name="quem" checked={quem === 'profissional'} onChange={() => setQuem('profissional')} /> Eu desmarquei
+              <input type="radio" name="quem" value="profissional" checked={quem === 'profissional'} onChange={() => setQuem('profissional')} /> Eu desmarquei
             </label>
           </fieldset>
           {quem === 'paciente' && (
             <Campo rotulo="Quando a paciente avisou" dica={horas !== undefined ? `Pela data e hora acima, avisou ${horasTexto(horas)} da sessão. Sua regra de cobrança: menos de ${config.horasAvisoMinimo} horas.` : undefined}>
-              <input type="datetime-local" value={avisoEm} onChange={(e) => setAvisoEm(e.target.value)} required />
+              <input type="datetime-local" name="avisoEm" value={avisoEm} onChange={(e) => setAvisoEm(e.target.value)} required />
             </Campo>
           )}
         </>
@@ -374,14 +381,14 @@ function FormAusencia({ tipo, o, config, erro, aoVoltar, aoSalvar }: { tipo: 'fa
         <input name="motivo" autoComplete="off" />
       </Campo>
       <label className="opcao">
-        <input type="checkbox" checked={cobrarFinal} onChange={(e) => setCobrar(e.target.checked)} /> Cobrar {tipo === 'falta' ? 'esta falta' : 'este horário'}
+        <input type="checkbox" name="cobrar" checked={cobrarFinal} onChange={(e) => setCobrar(e.target.checked)} /> Cobrar {tipo === 'falta' ? 'esta falta' : 'este horário'}
       </label>
       <p className="txt-fraco nota">
         {cobrarFinal ? `${tipo === 'falta' ? 'Esta falta entra' : 'Este horário entra'} nas pendências de pagamento, como uma sessão.` : 'Não gera cobrança.'}
         {cobrar === null && ' Sugestão da sua regra de cobrança (Agenda › Lembretes e cobrança).'}
       </p>
       <Acoes aoVoltar={aoVoltar} rotulo={tipo === 'falta' ? 'Registrar falta' : 'Desmarcar sessão'} erro={erro} />
-    </form>
+    </Formulario>
   )
 }
 
@@ -393,17 +400,17 @@ interface NovoHorario {
   modalidade: Modalidade
 }
 
-function FormNovoHorario({ o, serie, erro, aoVoltar, aoSalvar }: { o: Ocorrencia; serie: SerieAgenda; erro: string | null; aoVoltar: () => void; aoSalvar: (nova: NovoHorario) => void }) {
+function FormNovoHorario({ o, serie, erro, aoVoltar, aoSalvar }: { o: Ocorrencia; serie: SerieAgenda; erro: string | null; aoVoltar: () => void; aoSalvar: (nova: NovoHorario) => Promise<boolean> }) {
   const desde = o.ocorrencia ?? o.data
   return (
-    <form
+    <Formulario
+      rascunho={chaveDaFolha(o, 'horario')}
       className="folha"
-      onSubmit={(e) => {
-        e.preventDefault()
+      aoEnviar={async (e) => {
         const d = new FormData(e.currentTarget)
         const inicio = String(d.get('inicio'))
-        if (inicio < desde && !confirm('A primeira sessão do novo horário fica antes desta semana. Continuar?')) return
-        aoSalvar({
+        if (inicio < desde && !confirm('A primeira sessão do novo horário fica antes desta semana. Continuar?')) return false
+        return aoSalvar({
           inicio,
           hora: String(d.get('hora')),
           duracaoMin: Number(d.get('duracao')) || serie.duracaoMin,
@@ -432,27 +439,25 @@ function FormNovoHorario({ o, serie, erro, aoVoltar, aoSalvar }: { o: Ocorrencia
         <SeletorModalidade padrao={serie.modalidade} />
       </div>
       <Acoes aoVoltar={aoVoltar} rotulo="Salvar novo horário" erro={erro} />
-    </form>
+    </Formulario>
   )
 }
 
-function FormEncerrar({ o, serie, erro, aoVoltar, aoSalvar }: { o: Ocorrencia; serie: ItemComId<SerieAgenda>; erro: string | null; aoVoltar: () => void; aoSalvar: (ultima: string) => void }) {
+function FormEncerrar({ o, serie, erro, aoVoltar, aoSalvar }: { o: Ocorrencia; serie: ItemComId<SerieAgenda>; erro: string | null; aoVoltar: () => void; aoSalvar: (ultima: string) => Promise<boolean> }) {
   const desde = o.ocorrencia ?? o.data
   const vespera = somarDias(desde, -1)
   return (
-    <form
+    <Formulario
+      rascunho={chaveDaFolha(o, 'encerrar')}
       className="folha"
-      onSubmit={(e) => {
-        e.preventDefault()
-        aoSalvar(String(new FormData(e.currentTarget).get('ultima')))
-      }}
+      aoEnviar={(e) => aoSalvar(String(new FormData(e.currentTarget).get('ultima')))}
     >
       <p className="nota">{descreverSerie(serie.dados)}. As semanas depois da data escolhida saem da agenda. Faltas e presenças já registradas continuam.</p>
       <Campo rotulo="Última sessão do horário fixo">
         <input type="date" name="ultima" defaultValue={vespera < serie.dados.inicio ? desde : vespera} required />
       </Campo>
       <Acoes aoVoltar={aoVoltar} rotulo="Encerrar horário fixo" erro={erro} />
-    </form>
+    </Formulario>
   )
 }
 

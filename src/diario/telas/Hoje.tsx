@@ -1,28 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ROTULO_SANGRAMENTO, SINTOMAS_CICLO, type EntradaDiario, type Sangramento } from '../../convite/tipos'
+import { ROTULO_SANGRAMENTO, SINTOMAS_CICLO, type Sangramento } from '../../convite/tipos'
 import { ehDiaValido, hojeLocal, somarDias, type DiaISO } from '../../domain/datas'
 import { AvisoCrise, Cartao, Escolha, PassoHoras, PerguntaNivel } from '../componentes'
 import { ErroCaixa } from '../../convite/caixa'
-import type { Diario } from '../nucleo'
+import type { DiaEmEdicao, Diario } from '../nucleo'
 import { diaAoVirar, diaPorExtenso, distancia, podeEditar, quando, DIAS_EDITAVEIS } from '../util'
-
-type Rascunho = Omit<EntradaDiario, 'tipo' | 'preenchidoEm'>
 
 const SANGRAMENTOS = (Object.keys(ROTULO_SANGRAMENTO) as Sangramento[]).map((v) => ({ v, r: ROTULO_SANGRAMENTO[v] }))
 
-function rascunhoDe(diario: Diario, data: DiaISO): Rascunho {
+function salvoDe(diario: Diario, data: DiaISO): DiaEmEdicao {
   const salvo = diario.dia(data)
   if (!salvo) return { data }
   const { tipo: _t, preenchidoEm: _p, ...resto } = salvo
   return resto
 }
 
-const igual = (a: Rascunho, b: Rascunho) => JSON.stringify(ordenar(a)) === JSON.stringify(ordenar(b))
-function ordenar(r: Rascunho) {
+/** O que estava sem salvar vem antes do que está salvo. */
+const abrirDia = (diario: Diario, data: DiaISO): DiaEmEdicao => diario.rascunho(data) ?? salvoDe(diario, data)
+
+const igual = (a: DiaEmEdicao, b: DiaEmEdicao) => JSON.stringify(ordenar(a)) === JSON.stringify(ordenar(b))
+function ordenar(r: DiaEmEdicao) {
   return Object.fromEntries(
     Object.entries(r)
       .filter(([, v]) => v !== undefined && v !== '' && !(typeof v === 'object' && v && Object.values(v).every((x) => x === undefined)))
@@ -34,15 +35,17 @@ type EstadoEnvio = { tipo: 'nada' } | { tipo: 'nao-salvo' } | { tipo: 'salvando'
 
 export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: string }) {
   const [hoje, setHoje] = useState<DiaISO>(hojeLocal)
-  const inicial = diaInicial && ehDiaValido(diaInicial) && podeEditar(diaInicial, hoje) ? diaInicial : hoje
-  const [data, setData] = useState<DiaISO>(inicial)
-  const [r, setR] = useState<Rascunho>(() => rascunhoDe(diario, inicial))
+  const [data, setData] = useState<DiaISO>(() =>
+    diaInicial && ehDiaValido(diaInicial) && podeEditar(diaInicial, hoje) ? diaInicial : (diario.diasComRascunho().filter((d) => podeEditar(d, hoje)).at(-1) ?? hoje),
+  )
+  const [r, setR] = useState<DiaEmEdicao>(() => abrirDia(diario, data))
+  const [recuperado, setRecuperado] = useState(() => diario.rascunho(data) !== undefined)
   const [envio, setEnvio] = useState<EstadoEnvio>({ tipo: 'nada' })
   const [alvo, setAlvo] = useState<HTMLElement | null>(null)
   const [encerrado, setEncerrado] = useState(false)
   const m = diario.config.modulos
   const salvo = diario.dia(data)
-  const sujo = !igual(r, rascunhoDe(diario, data))
+  const sujo = !igual(r, salvoDe(diario, data))
   const quem = diario.config.nomeProfissional || 'quem acompanha você'
   const sintomasMarcados = Object.values(r.sintomas ?? {}).filter((v) => v !== undefined).length
   // Um toque marca os 9 como Nada: assim os dias sem sintomas também entram na comparação pré × pós-menstrual.
@@ -59,7 +62,7 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
       setHoje(agora)
       if (novo !== data) {
         setData(novo)
-        setR(rascunhoDe(diario, novo))
+        setR(abrirDia(diario, novo))
         setEnvio({ tipo: 'nada' })
       }
     }
@@ -81,15 +84,35 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
     return diario.inscrever(ver)
   }, [diario])
 
+  // O que está sem salvar sobrevive ao PIN, à troca de tela e ao fechamento do app.
+  const guardar = useRef(() => {})
+  useEffect(() => {
+    guardar.current = () => void diario.guardarRascunho(data, sujo ? r : null).catch(() => undefined)
+    const t = setTimeout(() => guardar.current(), 500)
+    return () => clearTimeout(t)
+  }, [diario, data, r, sujo])
+  useEffect(() => {
+    const aoEsconder = () => {
+      if (document.visibilityState === 'hidden') guardar.current()
+    }
+    document.addEventListener('visibilitychange', aoEsconder)
+    return () => {
+      document.removeEventListener('visibilitychange', aoEsconder)
+      guardar.current()
+    }
+  }, [])
+
   function irPara(d: DiaISO) {
     if (sujo && !confirm('Há alterações não salvas neste dia. Sair sem salvar?')) return
+    void diario.guardarRascunho(data, null)
     setData(d)
-    setR(rascunhoDe(diario, d))
+    setR(abrirDia(diario, d))
+    setRecuperado(diario.rascunho(d) !== undefined)
     setEnvio({ tipo: 'nada' })
     window.scrollTo({ top: 0 })
   }
 
-  const mudar = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => {
+  const mudar = <K extends keyof DiaEmEdicao>(k: K, v: DiaEmEdicao[K]) => {
     setR((x) => ({ ...x, [k]: v }))
     setEnvio({ tipo: 'nada' })
   }
@@ -101,7 +124,7 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
     } catch {
       return setEnvio({ tipo: 'nao-salvo' })
     }
-    setR(rascunhoDe(diario, data))
+    setR(salvoDe(diario, data))
     try {
       const e = await diario.enviar()
       setEnvio({ tipo: e === 'enviado' ? 'enviado' : e === 'encerrado' ? 'encerrado' : 'pendente' })
@@ -159,6 +182,16 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
       {encerrado && (
         <p className="d-aviso" role="status">
           {quem.charAt(0).toUpperCase() + quem.slice(1)} encerrou este convite. O que você registrar fica só neste celular e não é mais enviado.
+        </p>
+      )}
+      {diario.mudancasPorLer().length > 0 && (
+        <p className="d-aviso">
+          O termo do diário mudou depois do seu aceite. <a href="#/sobre/termo">Veja o que mudou</a>.
+        </p>
+      )}
+      {recuperado && sujo && (
+        <p className="d-aviso" role="status">
+          Recuperado do que você preencheu e não salvou.
         </p>
       )}
       {data === somarDias(hoje, -DIAS_EDITAVEIS) && <p className="d-fraco">Dá para completar até {DIAS_EDITAVEIS} dias para trás.</p>}

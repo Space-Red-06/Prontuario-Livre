@@ -8,7 +8,7 @@ import { diasSemRegistro } from '../../domain/humor'
 import { unificarDiario } from '../../domain/diarioPaciente'
 import { analisarPreMenstrual, DIMENSOES, ROTULO_DIMENSAO } from '../../domain/premenstrual'
 import type { Nivel, Paciente, RegistroDiario } from '../../domain/tipos'
-import { Campo, Dia, Secao, Vazio } from '../comum'
+import { Campo, Dia, Resultado, Secao, Vazio } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
 import { DiarioPaciente, RelatoDaPaciente } from '../DiarioPaciente'
 import { FaixaCiclo } from '../graficos/FaixaCiclo'
@@ -17,7 +17,10 @@ import { GraficoCiclos } from '../graficos/GraficoCiclos'
 import { GraficoFases } from '../graficos/GraficoFases'
 import { GraficoHumor } from '../graficos/GraficoHumor'
 import { GraficoSonoHumor } from '../graficos/GraficoSonoHumor'
+import { Formulario } from '../Formulario'
+import { chaveRascunho, detalheComRascunho } from '../rascunho'
 import { SintomasDoCiclo } from '../SintomasCiclo'
+import { temTextoNaoSalvo } from '../textoNaoSalvo'
 import { useChipAtivoVisivel } from '../chipAtivo'
 
 type Visao = 'linha' | 'calendario' | 'fases' | 'ciclos' | 'sono'
@@ -99,8 +102,10 @@ export function CicloHumor({
   const [visao, setVisao] = useState<Visao>('linha')
   const desdeValido = desde && DATA_ISO.test(desde) && desde < hoje ? desde : null
   const diaValido = diaInicial && DATA_ISO.test(diaInicial) && diaInicial <= hoje ? diaInicial : hoje
-  const [dataRegistro, setDataRegistro] = useState(desdeValido ? hoje : diaValido)
-  const [registroAberto, setRegistroAberto] = useState(abrirRegistro)
+  // Com um dia recuperado de um bloqueio, o registro já abre nele.
+  const [diaRecuperado] = useState(() => detalheComRascunho(cofre, 'dia', pacienteId))
+  const [dataRegistro, setDataRegistro] = useState(diaRecuperado ?? (desdeValido ? hoje : diaValido))
+  const [registroAberto, setRegistroAberto] = useState(abrirRegistro || diaRecuperado !== undefined)
   // Dia que acabou de ser salvo. Fica aqui, e não no formulário, porque salvar monta o formulário de novo.
   const [salvo, setSalvo] = useState<{ dia: string; foiParaAnterior: boolean } | null>(null)
   const [menstruacaoSalva, setMenstruacaoSalva] = useState<string | null>(null)
@@ -132,6 +137,7 @@ export function CicloHumor({
   }, [salvo])
 
   const trocarDia = (dia: string) => {
+    if (temTextoNaoSalvo(registroRef.current) && !confirm(`O registro de ${formatarDia(dataRegistro)} não foi salvo. Trocar de dia mesmo assim?`)) return
     setSalvo(null)
     setDataRegistro(dia)
   }
@@ -173,12 +179,12 @@ export function CicloHumor({
             </button>
           </div>
         ) : (
-        <form
+        <Formulario
           key={dataRegistro + (existente?.hlc ?? '')}
+          rascunho={chaveRascunho('dia', pacienteId, dataRegistro)}
           className="cartao"
           onInput={() => setSalvo(null)}
-          onSubmit={async (e) => {
-            e.preventDefault()
+          aoEnviar={async (e) => {
             const d = new FormData(e.currentTarget)
             const nivel = (k: string) => (d.get(k) === null ? undefined : (Number(d.get(k)) as Nivel))
             const registro: RegistroDiario = {
@@ -203,6 +209,7 @@ export function CicloHumor({
             const foiParaAnterior = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('data-ir') === 'anterior'
             setSalvo({ dia: dataRegistro, foiParaAnterior })
             if (foiParaAnterior) setDataRegistro(somarDias(dataRegistro, -1))
+            return true
           }}
         >
           {salvo?.foiParaAnterior && (
@@ -286,11 +293,7 @@ export function CicloHumor({
           <Campo rotulo="Nota">
             <input name="nota" defaultValue={existente?.dados.nota} />
           </Campo>
-          {salvo && !salvo.foiParaAnterior && (
-            <p className="ok-texto resultado" role="status">
-              Registro de {formatarDia(salvo.dia)} salvo.
-            </p>
-          )}
+          {salvo && !salvo.foiParaAnterior && <Resultado texto={`Registro de ${formatarDia(salvo.dia)} salvo.`} />}
           <div className="acoes">
             <button type="button" className="botao-secundario" onClick={() => setRegistroAberto(false)}>
               Fechar
@@ -300,7 +303,7 @@ export function CicloHumor({
             </button>
             <button className="botao">Salvar registro</button>
           </div>
-        </form>
+        </Formulario>
         )}
       </Secao>
       </div>
@@ -308,20 +311,27 @@ export function CicloHumor({
       {paciente.acompanharCiclo && (
         <div ref={menstruacaoRef} className="ancora">
         <Secao titulo="Menstruação">
-          <form
+          <Formulario
+            rascunho={chaveRascunho('menstruacao', pacienteId)}
             className="linha-form"
-            onSubmit={async (e) => {
-              e.preventDefault()
+            aoEnviar={async (e) => {
               const form = e.currentTarget
               const d = new FormData(form)
               const inicio = String(d.get('inicio'))
               const fim = String(d.get('fim') ?? '') || undefined
-              if (fim && fim < inicio) return alert('O fim não pode ser antes do início.')
+              if (fim && fim < inicio) {
+                alert('O fim não pode ser antes do início.')
+                return false
+              }
               const repetida = ms.find((m) => m.inicio === inicio || (m.inicio < inicio && m.fim && inicio <= m.fim))
-              if (repetida) return alert(`Já há uma menstruação registrada que começa em ${formatarDia(repetida.inicio)}${repetida.fim ? ` e vai até ${formatarDia(repetida.fim)}` : ''}. Exclua ou corrija a anterior.`)
+              if (repetida) {
+                alert(`Já há uma menstruação registrada que começa em ${formatarDia(repetida.inicio)}${repetida.fim ? ` e vai até ${formatarDia(repetida.fim)}` : ''}. Exclua ou corrija a anterior.`)
+                return false
+              }
               await cofre.salvar({ tipo: 'menstruacao', pacienteId, inicio, fim, fonte: (d.get('fonte') as 'sessao' | 'diario') ?? 'sessao' })
               form.reset()
               setMenstruacaoSalva(inicio)
+              return true
             }}
             onInput={() => setMenstruacaoSalva(null)}
           >
@@ -338,12 +348,8 @@ export function CicloHumor({
               </select>
             </Campo>
             <button className="botao">Registrar</button>
-          </form>
-          {menstruacaoSalva && (
-            <p className="ok-texto resultado" role="status">
-              Menstruação de {formatarDia(menstruacaoSalva)} registrada.
-            </p>
-          )}
+          </Formulario>
+          {menstruacaoSalva && <Resultado texto={`Menstruação de ${formatarDia(menstruacaoSalva)} registrada.`} />}
 
           {inicios.length > 0 && (
             <details className="historico">

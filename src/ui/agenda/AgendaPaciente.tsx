@@ -6,9 +6,11 @@ import { descreverSerie, ocorrencias, quandoFalado, resumoPresenca, type Ocorren
 import { hojeLocal, somarDias } from '../../domain/datas'
 import type { Paciente } from '../../domain/tipos'
 import { Secao } from '../comum'
+import { useCofre } from '../contexto'
+import { chaveRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import { ItemOcorrencia } from './Agenda'
-import { atualizada, useDadosAgenda } from './dados'
+import { atualizada, ocorrenciaComRascunho, useDadosAgenda } from './dados'
 import { FolhaOcorrencia } from './FolhaOcorrencia'
 import { FormAgendar } from './FormAgendar'
 import './agenda.css'
@@ -27,10 +29,11 @@ function plural(n: number, um: string, varios: string) {
  * de WhatsApp fica na Ficha.
  */
 export function AgendaPaciente({ pacienteId, paciente }: { pacienteId: string; paciente: Paciente }) {
+  const cofre = useCofre()
   const dados = useDadosAgenda()
   const hoje = hojeLocal()
-  const [aberta, setAberta] = useState<Ocorrencia | null>(null)
-  const [agendando, setAgendando] = useState(false)
+  const [aberta, setAberta] = useState<Ocorrencia | null>(() => ocorrenciaComRascunho(cofre, dados, pacienteId))
+  const [agendando, setAgendando] = useState(() => cofre.rascunho(chaveRascunho('agendar', pacienteId)) !== undefined)
 
   const daPaciente = { ...dados, series: dados.series.filter((s) => s.dados.pacienteId === pacienteId), agendamentos: dados.agendamentos.filter((a) => a.dados.pacienteId === pacienteId) }
   const fixas = daPaciente.series.filter((s) => !s.dados.fim || s.dados.fim >= hoje)

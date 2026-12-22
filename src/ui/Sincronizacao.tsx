@@ -10,7 +10,7 @@ import { descobrirRelay, enderecoDoSite, enderecoPublicoPadrao } from '../sync/d
 import { ERRO_RELAY_HTTP, relayPermitido } from '../sync/enderecoRelay'
 import { apagarCofreNoRelay, configurarRelay, conferirCopiaNoRelay } from '../sync/sincronizar'
 import { criarLinkPareamento } from '../sync/pareamento'
-import { baixarArquivo, Campo, Secao } from './comum'
+import { baixarArquivo, Campo, Resultado, Secao } from './comum'
 import { useCofre } from './contexto'
 import { lerDatasBackup, registrarBackup } from './datasBackup'
 import { ir } from './rotas'
@@ -42,12 +42,7 @@ interface Aviso {
 
 /** Resultado de uma ação, junto do botão que a pediu: a tela é longa, e no topo ele ficaria fora da vista. */
 function ResultadoDaAcao({ aviso, onde }: { aviso: Aviso | null; onde: LugarDoAviso }) {
-  if (aviso?.onde !== onde) return null
-  return (
-    <p className={aviso.erro ? 'erro' : 'ok-texto'} role={aviso.erro ? 'alert' : 'status'}>
-      {aviso.texto}
-    </p>
-  )
+  return aviso?.onde === onde ? <Resultado texto={aviso.texto} erro={aviso.erro} vez={aviso} /> : null
 }
 
 export function Sincronizacao() {

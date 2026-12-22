@@ -13,6 +13,8 @@ import type { Convite, Paciente, RegistroDiario } from '../domain/tipos'
 import { AVISO_RELOGIO, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
 import { enderecoPublicoPadrao } from '../sync/descoberta'
 import { useCofre, useRegistros, useVersaoCofre } from './contexto'
+import { Formulario } from './Formulario'
+import { chaveRascunho } from './rascunho'
 import { ir } from './rotas'
 import { useSync } from './sincronizacaoAuto'
 
@@ -51,7 +53,7 @@ export function DiarioPaciente({ pacienteId, paciente }: { pacienteId: string; p
     .filter((d) => d.dados.origem)
     .sort((a, b) => (a.dados.data < b.dados.data ? 1 : -1))
     .map((d) => d.dados)
-  const [formAberto, setFormAberto] = useState(false)
+  const [formAberto, setFormAberto] = useState(() => cofre.rascunho(chaveRascunho('convite', pacienteId)) !== undefined)
   const conviteId = convite?.id
 
   useEffect(() => {
@@ -166,18 +168,23 @@ function NovoConvite({ pacienteId, paciente, relay, aoCancelar }: { pacienteId: 
   }
 
   return (
-    <form
+    <Formulario
+      rascunho={chaveRascunho('convite', pacienteId)}
       className="form-convite"
-      onSubmit={async (e) => {
-        e.preventDefault()
+      aoEnviar={async () => {
         setErro(null)
-        if (!/^https?:\/\//.test(endereco)) return setErro('Não sei o endereço público do app. Abra a Sincronização e confira o endereço do app.')
+        if (!/^https?:\/\//.test(endereco)) {
+          setErro('Não sei o endereço público do app. Abra a Sincronização e confira o endereço do app.')
+          return false
+        }
         setOcupado(true)
         try {
           await cofre.arm.gravarMeta(META_NOME_PROFISSIONAL, nome.trim())
           await criarConvite(cofre, pacienteId, { modulos: escolhidos, nomeProfissional: nome, autorizacao: autorizacao!, relay, enderecoDiario: enderecoDoDiario(endereco) })
+          return true
         } catch (x) {
           setErro(`Não deu para criar o convite no servidor: ${x instanceof Error ? x.message : String(x)}`)
+          return false
         } finally {
           setOcupado(false)
         }
@@ -190,9 +197,17 @@ function NovoConvite({ pacienteId, paciente, relay, aoCancelar }: { pacienteId: 
         </label>
         {opcoes.map((m) => (
           <label key={m.id} className="opcao">
-            <input type="checkbox" checked={modulos.includes(m.id)} onChange={(e) => setModulos((x) => (e.target.checked ? [...x, m.id] : x.filter((y) => y !== m.id)))} />{' '}
-            {m.rotulo}
-            {m.id === 'sintomas' && <span className="txt-fraco"> (ligue para investigar TDPM: pede registro diário por 2 ciclos)</span>}
+            <input
+              type="checkbox"
+              name={`modulo-${m.id}`}
+              checked={modulos.includes(m.id)}
+              onChange={(e) => setModulos((x) => (e.target.checked ? [...x, m.id] : x.filter((y) => y !== m.id)))}
+            />{' '}
+            {/* Um texto só: solto no rótulo, cada pedaço vira uma coluna. */}
+            <span>
+              {m.rotulo}
+              {m.id === 'sintomas' && <span className="txt-fraco"> (ligue para investigar TDPM: pede registro diário por 2 ciclos)</span>}
+            </span>
           </label>
         ))}
         <p className="txt-fraco nota">
@@ -202,20 +217,20 @@ function NovoConvite({ pacienteId, paciente, relay, aoCancelar }: { pacienteId: 
       </fieldset>
       <label className="campo">
         <span className="campo-rotulo">Seu nome, como vai aparecer no diário (opcional)</span>
-        <input value={nome} maxLength={60} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Ana Souza" />
+        <input name="nome" value={nome} maxLength={60} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Ana Souza" />
       </label>
       <fieldset className="grupo-opcoes">
         <legend>Idade</legend>
         <label className="opcao">
-          <input type="radio" name="autorizacao" checked={autorizacao === 'maior'} onChange={() => setAutorizacao('maior')} required /> Quem vai usar é maior de idade
+          <input type="radio" name="autorizacao" value="maior" checked={autorizacao === 'maior'} onChange={() => setAutorizacao('maior')} required /> Quem vai usar é maior de idade
         </label>
         <label className="opcao">
-          <input type="radio" name="autorizacao" checked={autorizacao === 'responsavel'} onChange={() => setAutorizacao('responsavel')} /> É menor de idade, e o responsável
+          <input type="radio" name="autorizacao" value="responsavel" checked={autorizacao === 'responsavel'} onChange={() => setAutorizacao('responsavel')} /> É menor de idade, e o responsável
           autorizou
         </label>
       </fieldset>
       <label className="opcao">
-        <input type="checkbox" checked={explicou} onChange={(e) => setExplicou(e.target.checked)} required /> Expliquei para que serve o diário. A pessoa vai ler e aceitar o
+        <input type="checkbox" name="explicou" checked={explicou} onChange={(e) => setExplicou(e.target.checked)} required /> Expliquei para que serve o diário. A pessoa vai ler e aceitar o
         termo no celular.
       </label>
       {erro && (
@@ -231,7 +246,7 @@ function NovoConvite({ pacienteId, paciente, relay, aoCancelar }: { pacienteId: 
           {ocupado ? 'Gerando…' : 'Gerar convite'}
         </button>
       </div>
-    </form>
+    </Formulario>
   )
 }
 

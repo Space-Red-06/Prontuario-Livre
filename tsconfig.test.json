@@ -29,6 +29,7 @@
   },
   "include": [
     "src/**/*.test.ts",
+    "src/globais.d.ts",
     "relay/*.d.mts"
   ]
 }

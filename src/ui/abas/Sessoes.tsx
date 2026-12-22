@@ -5,14 +5,15 @@ import { useEffect, useRef, useState } from 'react'
 import { faseNaData, ROTULO_FASE } from '../../domain/ciclo'
 import { formatarDia, hojeLocal } from '../../domain/datas'
 import { lerReais } from '../../domain/financeiro'
-import type { NivelRisco, Paciente, PagamentoSessao, Sessao } from '../../domain/tipos'
+import type { NivelRisco, Paciente, Sessao } from '../../domain/tipos'
 import { AgendaPaciente } from '../agenda/AgendaPaciente'
-import { AvisoRascunho, Campo, Dia, Secao, Vazio } from '../comum'
+import { Campo, Dia, Secao, Vazio } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
 import { CamposPagamento, lerPagamento } from '../financeiro/CamposPagamento'
 import { useSituacao } from '../financeiro/dados'
 import { SeloPagamento } from '../financeiro/SeloPagamento'
-import { chaveDaSessao, useEstadoComRascunho, useRascunho } from '../rascunho'
+import { Formulario } from '../Formulario'
+import { chaveRascunho } from '../rascunho'
 import { ir } from '../rotas'
 
 const ROTULO_RISCO: Record<NivelRisco, string> = {
@@ -21,17 +22,6 @@ const ROTULO_RISCO: Record<NivelRisco, string> = {
   baixo: 'Baixo',
   moderado: 'Moderado',
   alto: 'Alto',
-}
-
-interface RascunhoSessao {
-  data: string
-  modalidade: 'presencial' | 'online'
-  duracao: string
-  risco: NivelRisco
-  resumo: string
-  intervencoes: string
-  plano: string
-  pagamento?: PagamentoSessao
 }
 
 /** Evolução primeiro. Data, modalidade, duração e risco ficam numa linha que abre os campos. */
@@ -53,41 +43,26 @@ function FormularioSessao({
   aoCancelar: () => void
 }) {
   const cofre = useCofre()
-  const { recuperado, anotar } = useRascunho<RascunhoSessao>(chaveDaSessao(pacienteId, id))
-  const [data, setData] = useState(recuperado?.data ?? sessao?.data ?? hojeLocal())
-  const [modalidade, setModalidade] = useState<'presencial' | 'online'>(recuperado?.modalidade ?? sessao?.modalidade ?? 'presencial')
-  const [duracao, setDuracao] = useState(recuperado?.duracao ?? String(sessao?.duracaoMin ?? 50))
-  const [risco, setRisco] = useState<NivelRisco>(recuperado?.risco ?? sessao?.risco ?? 'nao-avaliado')
+  const [data, setData] = useState(sessao?.data ?? hojeLocal())
+  const [modalidade, setModalidade] = useState<'presencial' | 'online'>(sessao?.modalidade ?? 'presencial')
+  const [duracao, setDuracao] = useState(String(sessao?.duracaoMin ?? 50))
+  const [risco, setRisco] = useState<NivelRisco>(sessao?.risco ?? 'nao-avaliado')
   const [erroValor, setErroValor] = useState<string | null>(null)
   const resumoMetadados = `${data === hojeLocal() ? 'Hoje' : formatarDia(data)} · ${modalidade === 'online' ? 'Online' : 'Presencial'} · ${
     duracao ? `${duracao} min` : 'sem duração'
   } · Risco ${ROTULO_RISCO[risco].toLowerCase()}`
 
   return (
-    <form
+    <Formulario
+      rascunho={chaveRascunho('sessao', pacienteId, id ?? 'nova')}
       className="cartao"
-      onInput={(e) => {
-        const f = new FormData(e.currentTarget)
-        const de = (nome: string) => String(f.get(nome) ?? '')
-        const [resumo, intervencoes, plano] = [de('resumo'), de('intervencoes'), de('plano')]
-        if (!id && !(resumo + intervencoes + plano).trim()) return anotar(null)
-        const dia = de('data') || data
-        anotar({
-          data: dia,
-          modalidade: de('modalidade') === 'online' ? 'online' : 'presencial',
-          duracao: de('duracao'),
-          risco: de('risco') as NivelRisco,
-          resumo,
-          intervencoes,
-          plano,
-          pagamento: lerPagamento(f, dia),
-        })
-      }}
-      onSubmit={async (e) => {
-        e.preventDefault()
+      aoEnviar={async (e) => {
         const f = new FormData(e.currentTarget)
         const valorTexto = String(f.get('pg_valor') ?? '').trim()
-        if (valorTexto && lerReais(valorTexto) === undefined) return setErroValor('Valor inválido: use números, como 150 ou 150,00.')
+        if (valorTexto && lerReais(valorTexto) === undefined) {
+          setErroValor('Valor inválido: use números, como 150 ou 150,00.')
+          return false
+        }
         setErroValor(null)
         const registro: Sessao = {
           tipo: 'sessao',
@@ -104,16 +79,16 @@ function FormularioSessao({
         }
         await cofre.salvar(registro, id)
         aoConcluir(registro)
+        return true
       }}
     >
-      {recuperado && <AvisoRascunho />}
       {!sessao && ultimoPlano?.plano && (
         <p className="plano-anterior">
           <strong>Plano combinado em {formatarDia(ultimoPlano.data)}:</strong> {ultimoPlano.plano}
         </p>
       )}
       <Campo rotulo="Evolução">
-        <textarea name="resumo" rows={6} defaultValue={recuperado?.resumo ?? sessao?.resumo} required autoFocus={!sessao} />
+        <textarea name="resumo" rows={6} defaultValue={sessao?.resumo} required autoFocus={!sessao} />
       </Campo>
       <details className="metadados-sessao" open={!!sessao}>
         <summary>{resumoMetadados}</summary>
@@ -142,12 +117,12 @@ function FormularioSessao({
         </div>
       </details>
       <Campo rotulo="Procedimentos e intervenções">
-        <textarea name="intervencoes" rows={2} defaultValue={recuperado?.intervencoes ?? sessao?.intervencoes} />
+        <textarea name="intervencoes" rows={2} defaultValue={sessao?.intervencoes} />
       </Campo>
       <Campo rotulo="Plano para a próxima sessão">
-        <textarea name="plano" rows={2} defaultValue={recuperado?.plano ?? sessao?.plano} />
+        <textarea name="plano" rows={2} defaultValue={sessao?.plano} />
       </Campo>
-      <CamposPagamento pacienteId={pacienteId} sessaoId={id} cobranca={paciente.cobranca} atual={recuperado ? recuperado.pagamento : sessao?.pagamento} dataSessao={data} />
+      <CamposPagamento pacienteId={pacienteId} sessaoId={id} cobranca={paciente.cobranca} atual={sessao?.pagamento} dataSessao={data} />
       {erroValor && (
         <p className="erro" role="alert">
           {erroValor}
@@ -172,31 +147,28 @@ function FormularioSessao({
         </button>
         <button className="botao">Salvar sessão</button>
       </div>
-    </form>
+    </Formulario>
   )
 }
 
 function FormularioRestrito({ pacienteId }: { pacienteId: string }) {
   const cofre = useCofre()
-  const [texto, setTexto, recuperado] = useEstadoComRascunho(`restrito|${pacienteId}`, () => '')
-  const [salvo, setSalvo] = useState(false)
   return (
-    <>
-      {recuperado && !salvo && <AvisoRascunho />}
-      <form
-        className="linha-form"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!texto.trim()) return
-          await cofre.salvar({ tipo: 'restrito', pacienteId, data: hojeLocal(), texto: texto.trim() })
-          setTexto('')
-          setSalvo(true)
-        }}
-      >
-        <textarea name="texto" rows={2} placeholder="Nova anotação restrita" aria-label="Nova anotação restrita" value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <button className="botao-secundario">Adicionar</button>
-      </form>
-    </>
+    <Formulario
+      rascunho={chaveRascunho('restrito', pacienteId)}
+      className="linha-form"
+      aoEnviar={async (e) => {
+        const form = e.currentTarget
+        const texto = String(new FormData(form).get('texto') ?? '').trim()
+        if (!texto) return false
+        await cofre.salvar({ tipo: 'restrito', pacienteId, data: hojeLocal(), texto })
+        form.reset()
+        return true
+      }}
+    >
+      <textarea name="texto" rows={2} placeholder="Nova anotação restrita" aria-label="Nova anotação restrita" />
+      <button className="botao-secundario">Adicionar</button>
+    </Formulario>
   )
 }
 
@@ -222,8 +194,8 @@ export function Sessoes({
   const restritos = useRegistros('restrito', pacienteId)
   const menstruacoes = useRegistros('menstruacao', pacienteId).map((m) => m.dados)
   // Com texto recuperado de um bloqueio, o formulário já abre.
-  const [editando, setEditando] = useState<string | null>(() => sessoes.find((s) => cofre.rascunho(chaveDaSessao(pacienteId, s.id)))?.id ?? null)
-  const [novaAberta, setNovaAberta] = useState(sessoes.length === 0 || abrirNova || cofre.rascunho(chaveDaSessao(pacienteId)) !== undefined)
+  const [editando, setEditando] = useState<string | null>(() => sessoes.find((s) => cofre.rascunho(chaveRascunho('sessao', pacienteId, s.id)))?.id ?? null)
+  const [novaAberta, setNovaAberta] = useState(sessoes.length === 0 || abrirNova || cofre.rascunho(chaveRascunho('sessao', pacienteId, 'nova')) !== undefined)
   const [salva, setSalva] = useState<Sessao | null>(null)
   const raiz = useRef<HTMLDivElement>(null)
   // Um pedido novo abre o formulário sem apagar o que já foi escrito nele.

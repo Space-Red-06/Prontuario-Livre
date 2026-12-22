@@ -7,6 +7,8 @@ import { ESCALAS, pontuar, textoAlertaRisco, type IdEscala } from '../../domain/
 import type { AplicacaoEscala, Nivel } from '../../domain/tipos'
 import { Campo } from '../comum'
 import { useCofre } from '../contexto'
+import { Formulario } from '../Formulario'
+import { chaveRascunho } from '../rascunho'
 
 export interface ResultadoSalvo {
   escala: IdEscala
@@ -48,7 +50,7 @@ export function FormularioEscala({ pacienteId, escala, inicial, aoSalvar, aoCanc
     if (faltam > 0) {
       const primeiro = respostas.findIndex((r) => r === undefined)
       form.querySelector<HTMLInputElement>(`input[name="${prefixo}-item-${primeiro}"]`)?.focus()
-      return
+      return false
     }
     const d = new FormData(form)
     const dificuldade = d.get('dificuldade')
@@ -89,17 +91,16 @@ export function FormularioEscala({ pacienteId, escala, inicial, aoSalvar, aoCanc
     }
     await cofre.salvar(dados, inicial?.id)
     aoSalvar({ escala, total: r.total, faixa: r.faixa?.rotulo ?? null, alertaCriado })
+    return true
   }
 
   return (
-    <form
+    <Formulario
+      rascunho={chaveRascunho('escala', pacienteId, `${escala}|${inicial?.id ?? ''}`)}
       className="cartao form-escala"
       noValidate
       aria-labelledby={`${prefixo}-titulo`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void salvar(e.currentTarget)
-      }}
+      aoEnviar={(e) => salvar(e.currentTarget)}
     >
       <header className="form-escala-topo">
         <h3 id={`${prefixo}-titulo`}>
@@ -113,7 +114,7 @@ export function FormularioEscala({ pacienteId, escala, inicial, aoSalvar, aoCanc
           <input type="date" name="data" max={hoje} defaultValue={inicial?.dados.data ?? hoje} required />
         </Campo>
         <Campo rotulo="Quem respondeu">
-          <select value={modo} onChange={(e) => setModo(e.target.value as AplicacaoEscala['modo'])}>
+          <select name="modo" value={modo} onChange={(e) => setModo(e.target.value as AplicacaoEscala['modo'])}>
             <option value="sessao">Aplicada na sessão</option>
             <option value="autopreenchida">A própria paciente, sozinha</option>
           </select>
@@ -228,6 +229,6 @@ export function FormularioEscala({ pacienteId, escala, inicial, aoSalvar, aoCanc
         </button>
         <button className="botao">Salvar {def.sigla}</button>
       </div>
-    </form>
+    </Formulario>
   )
 }

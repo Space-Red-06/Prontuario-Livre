@@ -5,6 +5,8 @@ import { useRef, useState } from 'react'
 import { ehDiaValido, formatarDia, hojeLocal, type DiaISO } from '../../domain/datas'
 import {
   calcularSituacao,
+  contarCobraveis,
+  formatarDiaCurto,
   formatarReais,
   type DadosFinanceiros,
   inicioSugeridoPacote,
@@ -23,12 +25,14 @@ import {
 } from '../../domain/financeiro'
 import { cpfValido, formatarCpf, soDigitos } from '../../domain/receitaSaude'
 import type { Cobranca, FormaPagamento, Pacote, Paciente } from '../../domain/tipos'
-import { baixarArquivo, Campo, Secao, Vazio } from '../comum'
+import { baixarArquivo, Campo, Resultado, Secao, Vazio } from '../comum'
 import type { Item } from '../../cofre/cofre'
 import { useCofre, useRegistros, useVersaoCofre } from '../contexto'
 import { DocumentoVisual, Impressao } from '../exportar/Impressao'
 import { imprimir, paginaHtml } from '../exportar/imprimir'
+import { Formulario } from '../Formulario'
 import { nomeExibido } from '../Pacientes'
+import { chaveRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import { useCobraveis, useProfissional } from './dados'
 import { marcarRecibo, montarRecibo, registrarPagamentos } from './recibo'
@@ -68,7 +72,7 @@ export function AbaPagamentos({ pacienteId, paciente }: { pacienteId: string; pa
           <span className="numero-rotulo">A receber</span>
           <span className="numero-valor">{formatarReais(todo.pendenteCentavos)}</span>
           <span className="numero-detalhe">
-            {sessoesN(todo.sessoesPendentes)}
+            {contarCobraveis(sessoesPendentes(cobraveis, situacao).map((p) => p.dados))}
             {todo.pendentesSemValor > 0 ? ` · ${todo.pendentesSemValor} sem valor definido` : ''}
           </span>
         </div>
@@ -101,31 +105,31 @@ function Combinado({ pacienteId, paciente }: { pacienteId: string; paciente: Pac
 
   return (
     <Secao titulo="Combinado de pagamento">
-      <form
+      <Formulario
+        rascunho={chaveRascunho('combinado', pacienteId)}
         className="cartao"
         onChange={() => {
           setSalvo(false)
           setErro(null)
         }}
-        onSubmit={async (e) => {
-          e.preventDefault()
+        aoEnviar={async (e) => {
           const f = new FormData(e.currentTarget)
           const texto = (k: string) => String(f.get(k) ?? '').trim()
           const valorTexto = texto('valor')
           const valor = lerReais(valorTexto)
           if (valorTexto && valor === undefined) {
             setErro('Valor inválido: use números, como 150 ou 150,00.')
-            return
+            return false
           }
           const cpf = soDigitos(texto('cpf'))
           if (cpf && !cpfValido(cpf)) {
             setErro('CPF inválido: confira os números.')
-            return
+            return false
           }
           const pagadorCpf = soDigitos(texto('pagadorCpf'))
           if (pagadorCpf && !cpfValido(pagadorCpf)) {
             setErro('CPF de quem paga inválido: confira os números.')
-            return
+            return false
           }
           const cobranca: Cobranca = {
             modo,
@@ -138,6 +142,7 @@ function Combinado({ pacienteId, paciente }: { pacienteId: string; paciente: Pac
           }
           await cofre.salvar({ ...paciente, cobranca }, pacienteId)
           setSalvo(true)
+          return true
         }}
       >
         <div className="segmentado" role="radiogroup" aria-label="Modo de pagamento">
@@ -187,7 +192,7 @@ function Combinado({ pacienteId, paciente }: { pacienteId: string; paciente: Pac
           {salvo && <span className="ok-texto">Salvo</span>}
           <button className="botao">Salvar combinado</button>
         </div>
-      </form>
+      </Formulario>
     </Secao>
   )
 }
@@ -263,11 +268,7 @@ function SessoesEmAberto({ paciente, cobraveis, situacao }: { paciente: Paciente
           </button>
         </div>
       )}
-      {feito !== null && feito > 0 && (
-        <p className="ok-texto" role="status">
-          {feito === 1 ? 'Pagamento registrado.' : `${feito} pagamentos registrados.`}
-        </p>
-      )}
+      {feito !== null && feito > 0 && <Resultado texto={feito === 1 ? 'Pagamento registrado.' : `${feito} pagamentos registrados.`} />}
     </Secao>
   )
 }
@@ -276,7 +277,7 @@ function Pacotes({ pacienteId, paciente, cobraveis, situacao }: { pacienteId: st
   const cofre = useCofre()
   const hoje = hojeLocal()
   const pacotes = situacao.pacotes
-  const [aberto, setAberto] = useState(() => pacotes.length === 0 && paciente.cobranca?.modo === 'pacote')
+  const [aberto, setAberto] = useState(() => (pacotes.length === 0 && paciente.cobranca?.modo === 'pacote') || cofre.rascunho(chaveRascunho('pacote', pacienteId)) !== undefined)
   const usos = [...pacotes].sort((a, b) => (a.pacote.inicio < b.pacote.inicio ? 1 : -1))
 
   const marcarPago = async (u: UsoPacote) => {
@@ -356,26 +357,26 @@ function NovoPacote({ pacienteId, valorSessao, inicioPadrao, aoSalvar }: { pacie
   const valorAutomatico = valorSessao !== undefined && n > 0 ? reaisParaCampo(valorSessao * n) : ''
 
   return (
-    <form
+    <Formulario
+      rascunho={chaveRascunho('pacote', pacienteId)}
       className="cartao"
-      onSubmit={async (e) => {
-        e.preventDefault()
+      aoEnviar={async (e) => {
         const f = new FormData(e.currentTarget)
         const num = Number(f.get('sessoes'))
         if (!Number.isInteger(num) || num < 1) {
           setErro('Informe um número de sessões, de 1 ou mais.')
-          return
+          return false
         }
         const valorTexto = String(f.get('valor') ?? '').trim()
         const valor = lerReais(valorTexto)
         if (valorTexto && valor === undefined) {
           setErro('Valor inválido: use números, como 600 ou 600,00.')
-          return
+          return false
         }
         const inicio = String(f.get('inicio') ?? '')
         if (!ehDiaValido(inicio)) {
           setErro('Escolha a data em que o pacote começa a valer.')
-          return
+          return false
         }
         const pacote: Pacote = {
           tipo: 'pacote',
@@ -388,6 +389,7 @@ function NovoPacote({ pacienteId, valorSessao, inicioPadrao, aoSalvar }: { pacie
         }
         await cofre.salvar(pacote)
         aoSalvar()
+        return true
       }}
     >
       <div className="linha">
@@ -402,7 +404,7 @@ function NovoPacote({ pacienteId, valorSessao, inicioPadrao, aoSalvar }: { pacie
         </Campo>
       </div>
       <label className="opcao">
-        <input type="checkbox" checked={jaPago} onChange={(e) => setJaPago(e.target.checked)} /> Já foi pago
+        <input type="checkbox" name="jaPago" checked={jaPago} onChange={(e) => setJaPago(e.target.checked)} /> Já foi pago
       </label>
       {jaPago && (
         <div className="linha">
@@ -420,7 +422,7 @@ function NovoPacote({ pacienteId, valorSessao, inicioPadrao, aoSalvar }: { pacie
       <div className="acoes">
         <button className="botao">Salvar pacote</button>
       </div>
-    </form>
+    </Formulario>
   )
 }
 
@@ -462,7 +464,8 @@ function Recebimentos({ dados }: { dados: DadosFinanceiros }) {
             <tbody>
               {resumo.lancamentos.map((l: Lancamento) => (
                 <tr key={`${l.origemTipo}-${l.origem}`}>
-                  <td>{formatarDia(l.data)}</td>
+                  {/* O ano já está escolhido acima da tabela; sem ele, o recibo cabe no celular. */}
+                  <td>{formatarDiaCurto(l.data)}</td>
                   <td>
                     {l.descricao}
                     {l.forma && <span className="forma-junto txt-fraco">{ROTULO_FORMA[l.forma]}</span>}
