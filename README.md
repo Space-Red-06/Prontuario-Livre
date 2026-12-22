@@ -28,7 +28,7 @@ Para psicólogas e psiquiatras que acompanham oscilações de humor ligadas ao c
 - **Escalas:** PHQ-9 e GAD-7, com aviso quando o item 9 pontua.
 - **Agenda:** horários fixos, faltas, lembrete pelo WhatsApp e exportação para o calendário.
 - **Pagamentos:** sessão avulsa ou pacote, o que foi pago e o que falta, recibos e relatório para a Receita Saúde.
-- **Documentos do CFP:** declaração, atestado, relatório, laudo, parecer e encaminhamento.
+- **Documentos do CFP:** declaração, atestado, relatório, laudo, parecer e encaminhamento, mais a cópia completa do prontuário quando a paciente pede.
 - **Aparência e acessibilidade:** tamanho do texto, fonte mais legível, tema escuro, contraste alto e cores para daltonismo.
 
 </details>

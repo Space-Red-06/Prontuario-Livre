@@ -12,6 +12,7 @@ import { TIPOS_DA_PACIENTE, type Paciente, type DocumentoEmitido, type Registro 
 import {
   DESCRICAO_FINALIDADE,
   PARTES_POR_FINALIDADE,
+  PARTES_SO_DA_PACIENTE,
   ROTULO_FINALIDADE,
   ROTULO_PARTE,
   montarRelatorio,
@@ -57,6 +58,23 @@ interface TextosEncaminhar {
   ate: string
 }
 
+/** O que entra e o que fica de fora da cópia para a paciente, antes de gerar. */
+function NotaCopia({ restritos, parcial }: { restritos: number; parcial: boolean }) {
+  return (
+    <>
+      <p className="nota">
+        A paciente tem direito a acesso integral ao prontuário (Res. CFP 01/2009, art. 5º, II). A cópia leva a ficha, a evolução das sessões, as escalas, os registros diários e os documentos emitidos.
+      </p>
+      <p className="nota">
+        <strong>Fica de fora:</strong> o registro restrito, que não faz parte do prontuário (art. 1º)
+        {restritos > 0 && `, com ${restritos === 1 ? '1 anotação' : `${restritos} anotações`} desta paciente`}; os pagamentos; e as observações administrativas.
+      </p>
+      <p className="nota">Leia a prévia antes de entregar. O que não pode ser compartilhado com a paciente deve ficar no registro restrito, e não na evolução.</p>
+      {parcial && <p className="encaminhar-aviso">Com partes desmarcadas ou um período escolhido, esta cópia não é integral. Diga isso à paciente.</p>}
+    </>
+  )
+}
+
 export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; paciente: Paciente }) {
   const cofre = useCofre()
   const profissional = useProfissional()
@@ -67,6 +85,8 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   const menstruacoes = useRegistros('menstruacao', pacienteId)
   const diario = useRegistros('diario', pacienteId)
   const documentos = useRegistros('documento', pacienteId)
+  const escalas = useRegistros('escala', pacienteId)
+  const restritos = useRegistros('restrito', pacienteId).length
 
   const [textos, guardarTextos, recuperado] = useEstadoComRascunho<TextosEncaminhar>(chaveRascunho('encaminhar', pacienteId), () => ({
     finalidade: 'psiquiatra',
@@ -128,6 +148,8 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
       sessoes: sessoes.map((i) => i.dados),
       menstruacoes: menstruacoes.map((i) => i.dados),
       diario: diario.map((i) => i.dados),
+      escalas: escalas.map((i) => i.dados),
+      documentos: documentos.map((i) => i.dados),
     },
     opcoes,
     hoje,
@@ -271,7 +293,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
               <textarea rows={6} value={analise} onChange={(e) => mudar({ analise: e.target.value })} />
             </Campo>
             <div className="linha">
-              <Campo rotulo="Sessões de" dica="Em branco: todo o acompanhamento">
+              <Campo rotulo="Período de" dica="Em branco: todo o acompanhamento">
                 <input type="date" value={desde} onChange={(e) => mudar({ desde: e.target.value })} />
               </Campo>
               <Campo rotulo="até">
@@ -282,13 +304,14 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
         </Secao>
 
         <Secao titulo="O que incluir">
-          {PARTES.map((p) => (
+          {finalidade === 'paciente' && <NotaCopia restritos={restritos} parcial={PARTES_POR_FINALIDADE.paciente.some((p) => !partes.includes(p)) || desde !== '' || ate !== ''} />}
+          {PARTES.filter((p) => finalidade === 'paciente' || !PARTES_SO_DA_PACIENTE.includes(p)).map((p) => (
             <label key={p} className="opcao">
               <input type="checkbox" checked={partes.includes(p)} onChange={() => alternarParte(p)} />
               {ROTULO_PARTE[p]}
             </label>
           ))}
-          <p className="nota txt-fraco">Registro restrito e pagamentos nunca entram.</p>
+          {finalidade !== 'paciente' && <p className="nota txt-fraco">Registro restrito e pagamentos nunca entram.</p>}
           {partes.includes('evolucao') && finalidade !== 'psicologo' && finalidade !== 'paciente' && (
             <p className="encaminhar-aviso">A evolução completa raramente é necessária fora da troca de psicólogo. Prefira a síntese.</p>
           )}

@@ -20,3 +20,13 @@ O que entrou sem um pedido específico: o que mudou, o motivo e como desfazer. U
 | Campos do prontuário com `autocomplete="off"`. | O navegador guardava e sugeria nomes e textos de outras pacientes. | Tirar `semHistorico.ts` de `main.tsx`. |
 | Com texto ampliado, a barra da paciente mostra "Sessão" e "Dia". | Em duas linhas, ela tomava metade da tela do celular. | Regras `@container` de `.acao-curta`, em `estilos.css`. |
 | `jsdom` entrou como dependência de desenvolvimento. | Testar os formulários com a tela inteira, sem navegador. | Remover junto com `formularios.test.ts` e `telas.test.ts`. |
+
+## Versão seguinte (PRs 31 e 32)
+
+As três mudanças foram pedidas; aqui ficam as escolhas de como fazer.
+
+| O que mudou | Motivo | Como desfazer |
+|---|---|---|
+| Encerramento com data futura só encerra o diário nessa data. | Até lá, o acompanhamento continua e a paciente ainda registra. | A condição `data <= hoje`, em `Ficha.tsx`. |
+| Sem internet, o acompanhamento encerra na hora e o convite do diário depois, sozinho. | Um servidor fora do ar não pode impedir o encerramento. | `encerrarComAPaciente`, em `src/sync/caixas.ts`. |
+| A cópia para a paciente deixa de fora o registro restrito, os pagamentos e as observações administrativas, e a tela diz isso antes. | O registro restrito não faz parte do prontuário (Res. CFP 01/2009, art. 1º). | `PARTES_SO_DA_PACIENTE`, em `src/domain/relatorio.ts`. |
