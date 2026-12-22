@@ -4,6 +4,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { CofreMudouEmOutraJanela } from './cofre/armazenamento'
 import { FalhaAoGravar } from './cofre/cofre'
 import { aplicarAparencia, lerAparencia } from './ui/preferenciasAparencia'
 import { marcarAtualizacao } from './ui/atualizacao'
@@ -17,6 +18,7 @@ aplicarAparencia(lerAparencia())
 // Gravação que falhou e a tela não tratou: sem o aviso, o formulário fica parado e parece que salvou.
 window.addEventListener('unhandledrejection', (e) => {
   if (e.reason instanceof FalhaAoGravar) alert('Não deu para salvar neste aparelho. O que está na tela ainda não foi guardado: confira se há espaço livre e tente de novo.')
+  if (e.reason instanceof CofreMudouEmOutraJanela) alert(`${e.reason.message} O que está nesta tela não foi salvo: copie antes de bloquear.`)
 })
 
 // No programa de desktop (Tauri) o service worker não é necessário: os arquivos já vêm no instalador.

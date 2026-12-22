@@ -11,6 +11,8 @@ import type { ConteudoCaixa, Modulo } from '../convite/tipos'
 import { hojeLocal } from '../domain/datas'
 import { APARELHO_SEM_ID, chaveIdDaMenstruacao, chaveIdDoDia, episodiosDoDiario, planejarMenstruacoes, registroDaEntrada, sanearEntrada } from '../domain/diarioPaciente'
 import type { Convite, Paciente } from '../domain/tipos'
+import { chaveRecusada, ChaveTrocadaEmOutroAparelho, comRelayLivre, relayConfigurado } from './sincronizar'
+import { concluirTrocas, confirmarLeituraNova } from './trocaDeChave'
 
 /**
  * Lado da psicóloga do diário da paciente: cria e encerra convites e recebe o que chegou nas caixas.
@@ -84,7 +86,8 @@ export function linkDoConvite(c: Convite): string {
  * Encerra o convite: antes, busca o que a paciente mandou desde a última busca (senão esses dias se
  * perdem com a caixa); depois apaga a caixa no relay (se ainda existir) e marca como encerrado no cofre.
  */
-export async function encerrarConvite(cofre: Cofre, item: Item<Convite>, buscar?: typeof fetch): Promise<void> {
+export async function encerrarConvite(cofre: Cofre, convite: Item<Convite>, buscar?: typeof fetch): Promise<void> {
+  let item = convite
   const { caixaId } = await identidadeCaixa(item.dados.segredo)
   if (item.dados.status === 'ativo') {
     const r: ResultadoDiarios = { recebidos: 0, ilegiveis: 0, semCaixa: [], relogioAtrasado: [] }
@@ -92,17 +95,20 @@ export async function encerrarConvite(cofre: Cofre, item: Item<Convite>, buscar?
     if (r.relogioAtrasado.length) throw new Error(AVISO_RELOGIO)
     // A caixa já não existia: receberConvite marcou o convite como encerrado.
     if (r.semCaixa.length) return
+    item = cofre.obter(item.id, 'convite') ?? item
   }
   try {
     await new ClienteCaixa(item.dados.relay, caixaId, item.dados.leitura, buscar).encerrar()
   } catch (e) {
     if (!caixaEncerrada(e)) throw e
   }
-  const atual = cofre.obter(item.id, 'convite')?.dados ?? item.dados
-  await cofre.salvar({ ...atual, status: 'encerrado', encerradoEm: new Date().toISOString() }, item.id)
+  await marcarEncerrado(cofre, item.id)
   await cofre.arm.gravarMeta(metaCursor(caixaId), 0)
   await cofre.arm.gravarMeta(metaImportado(caixaId), 0)
 }
+
+const marcarEncerrado = (cofre: Cofre, conviteId: string) =>
+  cofre.alterar(conviteId, 'convite', (c) => (c.status === 'encerrado' ? c : { ...c, status: 'encerrado', encerradoEm: new Date().toISOString() }))
 
 /**
  * Encerra todos os convites ativos da paciente, ao encerrar o acompanhamento ou excluir o cadastro. Sem isso, o token que apaga a
@@ -171,7 +177,9 @@ export async function importarDaCaixa(cofre: Cofre, conviteId: string, itens: { 
       }
     }
   }
-  if (mudouConvite) await cofre.salvar(convite, conviteId)
+  // Só o que esta busca mudou: a troca de chave pode ter trocado o token de leitura nesse meio-tempo.
+  const { aparelhos, consentimento, saidaEm } = convite
+  if (mudouConvite) await cofre.alterar(conviteId, 'convite', (c) => ({ ...c, aparelhos, consentimento, saidaEm }))
   if (dias > 0) await atualizarMenstruacoes(cofre, pacienteId)
   return dias
 }
@@ -207,6 +215,10 @@ const emAndamento = new WeakMap<Cofre, Promise<ResultadoDiarios>>()
 
 async function receberAgora(cofre: Cofre, buscar?: typeof fetch): Promise<ResultadoDiarios> {
   const resultado: ResultadoDiarios = { recebidos: 0, ilegiveis: 0, semCaixa: [], relogioAtrasado: [] }
+  // A troca da chave também mudou o token das caixas: sem o QR novo, este aparelho só receberia recusas.
+  if (await chaveRecusada(cofre)) throw new ChaveTrocadaEmOutroAparelho()
+  // Com a sincronização desligada, ninguém mais retoma uma troca de chave que parou no meio.
+  if (!(await relayConfigurado(cofre))) await comRelayLivre(cofre, () => concluirTrocas(cofre)).catch(() => undefined)
   const ativos = cofre.listar('convite').filter((c) => c.dados.status === 'ativo')
   for (const item of ativos) {
     if (acompanhamentoAcabou(cofre.obter(item.dados.pacienteId, 'paciente')?.dados)) await encerrarComAPaciente(cofre, item, resultado, buscar)
@@ -230,8 +242,9 @@ async function encerrarComAPaciente(cofre: Cofre, item: Item<Convite>, resultado
 
 async function receberConvite(cofre: Cofre, item: Item<Convite>, resultado: ResultadoDiarios, buscar?: typeof fetch): Promise<void> {
   const { caixaId } = await identidadeCaixa(item.dados.segredo)
-  const cliente = new ClienteCaixa(item.dados.relay, caixaId, item.dados.leitura, buscar)
   try {
+    const { leitura } = (await confirmarLeituraNova(cofre, item, buscar)).dados
+    const cliente = new ClienteCaixa(item.dados.relay, caixaId, leitura, buscar)
     const importado = (await cofre.arm.lerMeta<number>(metaImportado(caixaId))) ?? 0
     if (importado > 0 && (await cofre.pendentes()).length === 0) {
       await cliente.confirmar(importado)
@@ -267,7 +280,6 @@ async function receberConvite(cofre: Cofre, item: Item<Convite>, resultado: Resu
     resultado.semCaixa.push(item.id)
     // A caixa sumiu (encerrada em outro aparelho, mesmo que uma gravação concorrente tenha trazido o
     // convite de volta como "ativo"): marca como encerrado, como o app da paciente já faz ao receber 410.
-    const atual = cofre.obter(item.id, 'convite')
-    if (atual?.dados.status === 'ativo') await cofre.salvar({ ...atual.dados, status: 'encerrado', encerradoEm: new Date().toISOString() }, item.id)
+    await marcarEncerrado(cofre, item.id)
   }
 }

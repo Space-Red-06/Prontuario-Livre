@@ -54,10 +54,17 @@ Código: [`src/domain/ciclo.ts`](../src/domain/ciclo.ts), [`premenstrual.ts`](..
 
 - **Interface:** React 19, TypeScript, Vite, vite-plugin-pwa.
 - **Armazenamento:** IndexedDB (Dexie). Cada registro é um envelope `{ id, hlc, iv, ct }` cifrado com AES-GCM 256; `id` e `hlc` entram como dados autenticados.
-- **Chaves:** chave do cofre de 32 bytes aleatórios, embrulhada por PBKDF2-SHA-256 (600 mil iterações) a partir da senha de cada aparelho. Endereço e token no relay derivados por HKDF.
+- **Chaves:** chave do cofre de 32 bytes aleatórios (64 depois de uma troca de chave), embrulhada por PBKDF2-SHA-256 (600 mil iterações) a partir da senha de cada aparelho. Endereço e token no relay derivados por HKDF.
 - **Sincronização:** envia pendentes, recebe tudo desde o último cursor, vence o HLC maior por registro. Exclusão é uma nova versão marcada como excluída.
 - **Hospedagem da sincronização:** um Worker da Cloudflare entrega o app e o relay em `/api`, no mesmo endereço; cada cofre é um Durable Object com SQLite próprio (plano gratuito). O app acha o relay sozinho no próprio site. O mesmo núcleo (`relay/nucleo.mjs`) roda em Node para quem quiser hospedar por conta própria. Descartados: WebRTC direto (exige os dois aparelhos abertos e falha em 4G sem servidor intermediário) e pasta no Google Drive/Dropbox (exige registrar app OAuth e complica o login no desktop).
 - **Pareamento:** QR code com link do app; a chave e o endereço do relay vão depois do `#`, parte que o navegador não envia ao site. O QR é lido pela câmera dentro do app (jsQR), porque no iPhone o app da Tela de Início não compartilha armazenamento com o Safari.
+- **Troca de chave** (`src/sync/trocaDeChave.ts`), para tirar o acesso de um aparelho perdido:
+  1. No aparelho, tudo é regravado com a chave nova numa transação só. Id e HLC não mudam, então os aparelhos continuam juntando registros como antes. O segredo do cofre passa a ter 64 bytes (chave nova e chave de ids): a chave de ids fica a original, senão o mesmo dia do diário ganharia outro id.
+  2. O cofre novo do relay recebe tudo. O que chegou por último ao antigo é buscado, e o antigo é aposentado: o relay responde 410 à chave antiga, que não lê, não grava e não registra o cofre de novo.
+  3. Os convites ativos trocam de token de leitura. O link da paciente não muda.
+  4. Os outros aparelhos recebem 410, leem o QR novo e regravam o que têm com a chave nova. Nada passa pelo servidor cifrado com a chave antiga.
+
+  O passo 1 acontece inteiro ou não acontece; os outros ficam anotados no cofre e a sincronização os retoma. Limites: o que já estava no aparelho perdido continua lá, cifrado com a senha dele, e quem tiver o link de um diário (o aparelho perdido tinha) ainda consegue escrever nele até o convite ser trocado.
 - **Desktop:** Tauri 2 com o WebView do sistema; instaladores gerados no GitHub Actions.
 
 ## Modelo de dados
@@ -86,7 +93,7 @@ Fases e sinais nunca são gravados: são recalculados dos dados brutos.
 | Fase | Entregas |
 | --- | --- |
 | 1 (este esqueleto) | Prontuário, ciclo com fase e confiança, registro diário e gráfico, sinais, cofre cifrado, backup, pareamento por QR, relay, PWA, instaladores de desktop |
-| 2 | Diário da paciente por convite, PDF do prontuário para a paciente, escalas (PHQ-9, GAD-7, Altman, DRSP) após checar licença e SATEPSI, aviso de prazo de guarda, troca da chave do cofre, código de recuperação |
+| 2 | Diário da paciente por convite, PDF do prontuário para a paciente, escalas (PHQ-9, GAD-7, Altman, DRSP) após checar licença e SATEPSI, aviso de prazo de guarda, troca da chave do cofre (feita), código de recuperação |
 | 3 | Ritmo social (SRM-5), visão anual/sazonal, LH ou temperatura para localizar ovulação, sincronização direta na rede local, APK Android testado em celular (já sai na release, em teste), assinatura digital ICP-Brasil |
 
 ## Riscos

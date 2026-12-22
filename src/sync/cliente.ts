@@ -19,6 +19,9 @@ export class ErroRelay extends Error {
   }
 }
 
+/** O cofre foi aposentado no relay: a chave dele foi trocada em outro aparelho. */
+export const cofreAposentado = (e: unknown) => e instanceof ErroRelay && e.status === 410
+
 /** Fala com o relay por HTTP. O token e o id do cofre vêm da chave do cofre via HKDF. */
 export class ClienteRelay {
   private readonly base: string
@@ -63,6 +66,20 @@ export class ClienteRelay {
 
   receber(desde: number): Promise<RespostaRecebimento> {
     return this.pedir<RespostaRecebimento>(this.url(`?desde=${desde}`))
+  }
+
+  /**
+   * Aposenta o cofre no relay depois de uma troca de chave: apaga os envelopes e recusa a chave antiga.
+   * Devolve false se chegou algo depois de `ate` (aí nada muda). null aposenta sem conferir.
+   */
+  async aposentar(ate: number | null): Promise<boolean> {
+    try {
+      await this.pedir(`${this.urlCofre()}/aposentar`, { method: 'POST', body: JSON.stringify({ ate }) })
+      return true
+    } catch (e) {
+      if (e instanceof ErroRelay && e.status === 409) return false
+      throw e
+    }
   }
 
   /** Apaga o cofre inteiro no relay. Devolve false se ele já não existia lá. */

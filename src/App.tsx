@@ -16,6 +16,7 @@ import { Entrada } from './ui/Entrada'
 import { Pacientes } from './ui/Pacientes'
 import { PacienteDetalhe } from './ui/PacienteDetalhe'
 import { Sincronizacao } from './ui/Sincronizacao'
+import { PaginaChaveNova } from './ui/TrocaDeChave'
 import { useDiariosAuto } from './ui/diariosAuto'
 import { Sobre, URL_CODIGO } from './ui/Sobre'
 import { Aparencia } from './ui/Aparencia'
@@ -121,8 +122,8 @@ function Painel({ cofre, aoBloquear }: { cofre: Cofre; aoBloquear: () => void })
   }, [])
   const sync = useSincronizacaoAuto(cofre)
   useDiariosAuto(cofre)
-  // Com o cofre aberto, um link de pareamento não serve aqui, mas a chave dele sai da barra de endereço.
-  useLinkDePareamento()
+  // Com o cofre aberto, o link de pareamento só serve depois de uma troca de chave. A chave dele sai da barra de endereço.
+  const linkRecebido = useLinkDePareamento()
   const [secao, id, aba] = rota.partes
   const semRegistro = useSemRegistro()
   const atualizacaoPendente = useAtualizacaoPendente()
@@ -135,11 +136,11 @@ function Painel({ cofre, aoBloquear }: { cofre: Cofre; aoBloquear: () => void })
   else if (secao === 'importar') conteudo = <Importar key={rota.params.get('t') ?? 'inicial'} />
   else if (secao === 'sobre') conteudo = <Sobre />
   else if (secao === 'aparencia') conteudo = <Aparencia />
-  else if (secao === 'parear') conteudo = <p className="aviso">Este aparelho já tem um cofre. Para parear, abra o link num aparelho sem cofre.</p>
+  else if (secao === 'parear') conteudo = <PaginaChaveNova link={linkRecebido?.link} />
   else conteudo = <Pacientes />
 
-  const rotuloSync = !sync.relay ? 'Sem sincronização' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro ao sincronizar' : 'Sincronizado'
-  const rotuloSyncCurto = !sync.relay ? 'Local' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro' : 'Sincronizado'
+  const rotuloSync = !sync.relay ? 'Sem sincronização' : sync.chaveRecusada ? 'Ler QR code novo' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro ao sincronizar' : 'Sincronizado'
+  const rotuloSyncCurto = !sync.relay ? 'Local' : sync.chaveRecusada ? 'QR novo' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro' : 'Sincronizado'
 
   return (
     <SyncContexto.Provider value={sync}>
@@ -151,7 +152,7 @@ function Painel({ cofre, aoBloquear }: { cofre: Cofre; aoBloquear: () => void })
           <NavegacaoPrincipal local="topo" secao={secaoAtual(secao)} semRegistro={semRegistro} />
           <button
             type="button"
-            className={`indicador-sync ${sync.erro ? 'com-erro' : sync.relay && !sync.rodando ? 'sincronizado' : ''}`}
+            className={`indicador-sync ${sync.erro || sync.chaveRecusada ? 'com-erro' : sync.relay && !sync.rodando ? 'sincronizado' : ''}`}
             onClick={() => irComAviso('/sincronizacao')}
             title={sync.erro ?? undefined}
             aria-label={rotuloSync}

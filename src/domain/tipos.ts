@@ -244,6 +244,8 @@ export interface Convite {
   segredo: string
   /** Token de leitura da caixa, que só a psicóloga tem. */
   leitura: string
+  /** Token de leitura anterior, enquanto o relay não confirma a troca (sync/trocaDeChave.ts). */
+  leituraAnterior?: string
   chavePrivada: JsonWebKey
   chavePublica: string
   relay: string

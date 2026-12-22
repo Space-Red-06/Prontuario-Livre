@@ -219,7 +219,9 @@ describe('texto não salvo em qualquer formulário', () => {
       'src/ui/Formulario.tsx': 1,
       // Antes de abrir o cofre, ou só senha e endereço.
       'src/ui/Entrada.tsx': 5,
-      'src/ui/Sincronizacao.tsx': 3,
+      'src/ui/Sincronizacao.tsx': 4,
+      // Senha e link de pareamento: o link leva a chave do cofre, e não vai para rascunho.
+      'src/ui/TrocaDeChave.tsx': 2,
       'src/ui/importar/Importar.tsx': 1,
       // Período do recibo: não grava nada.
       'src/ui/financeiro/AbaPagamentos.tsx': 1,

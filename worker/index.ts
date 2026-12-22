@@ -70,9 +70,10 @@ export class CofreRelay extends DurableObject<Env> {
     return dif === 0
   }
 
-  ler(tokenHash: string, desde: number, limite: number): PaginaRelay | 'proibido' | null {
+  ler(tokenHash: string, desde: number, limite: number): PaginaRelay | 'proibido' | 'aposentado' | null {
     if (!this.existe()) return null
     if (!this.confere(tokenHash)) return 'proibido'
+    if (this.aposentado()) return 'aposentado'
     const linhas = this.sql
       .exec<{ id: string; seq: number; hlc: string; iv: string; ct: string }>('SELECT id, seq, hlc, iv, ct FROM envelopes WHERE seq > ? ORDER BY seq LIMIT ?', desde, limite + 1)
       .toArray()
@@ -86,7 +87,7 @@ export class CofreRelay extends DurableObject<Env> {
     }
   }
 
-  gravar(tokenHash: string, envelopes: EnvelopeRelay[]): number | 'proibido' {
+  gravar(tokenHash: string, envelopes: EnvelopeRelay[]): number | 'proibido' | 'aposentado' {
     return this.ctx.storage.transactionSync(() => {
       if (!this.existe()) {
         // Primeiro envio registra o token deste cofre.
@@ -97,6 +98,8 @@ export class CofreRelay extends DurableObject<Env> {
         this.gravarMeta('epoca', crypto.randomUUID())
       } else if (!this.confere(tokenHash)) {
         return 'proibido' as const
+      } else if (this.aposentado()) {
+        return 'aposentado' as const
       }
       let seq = Number(this.meta('seq') ?? 0)
       for (const { id, hlc, iv, ct } of envelopes) {
@@ -118,11 +121,36 @@ export class CofreRelay extends DurableObject<Env> {
   }
 
   /** Apaga o cofre inteiro deste Durable Object. Um envio depois disso registra o cofre de novo. */
-  async apagar(tokenHash: string): Promise<true | 'proibido' | null> {
+  async apagar(tokenHash: string): Promise<true | 'proibido' | 'aposentado' | null> {
     if (!this.existe()) return null
     if (!this.confere(tokenHash)) return 'proibido'
+    if (this.aposentado()) return 'aposentado'
     await this.ctx.storage.deleteAll()
     return true
+  }
+
+  private aposentado(): boolean {
+    return this.meta('aposentado') === '1'
+  }
+
+  /** A chave do cofre foi trocada: apaga os envelopes e deixa só a marca, que recusa a chave antiga. */
+  aposentar(tokenHash: string, ate: number | null): true | 'proibido' | { cursor: number } {
+    return this.ctx.storage.transactionSync(() => {
+      if (!this.existe()) {
+        this.criarTabelas()
+        this.gravarMeta('token', tokenHash)
+      } else if (!this.confere(tokenHash)) {
+        return 'proibido' as const
+      } else if (this.aposentado()) {
+        return true as const
+      }
+      const seq = Number(this.meta('seq') ?? 0)
+      if (ate !== null && seq > ate) return { cursor: seq }
+      this.sql.exec('DELETE FROM envelopes')
+      this.gravarMeta('seq', '0')
+      this.gravarMeta('aposentado', '1')
+      return true as const
+    })
   }
 }
 
@@ -219,6 +247,13 @@ export class CaixaRelay extends DurableObject<Env> {
     return this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM envelopes').one().n
   }
 
+  trocarLeitura(leitura: string, nova: string): true | 'proibido' | null {
+    if (!this.existe()) return null
+    if (!mesmoHash(this.meta('leitura'), leitura)) return 'proibido'
+    this.gravarMeta('leitura', nova)
+    return true
+  }
+
   async encerrar(leitura: string): Promise<true | 'proibido' | null> {
     if (!this.existe()) return null
     if (!mesmoHash(this.meta('leitura'), leitura)) return 'proibido'
@@ -234,6 +269,7 @@ function caixas(env: Env): ArmazemCaixas {
     gravar: (caixaId, escrita, envelopes, limite) => caixa(caixaId).gravar(escrita, envelopes, limite),
     ler: (caixaId, leitura, desde, limite) => caixa(caixaId).ler(leitura, desde, limite),
     apagarAte: (caixaId, leitura, ate) => caixa(caixaId).apagarAte(leitura, ate),
+    trocarLeitura: (caixaId, leitura, nova) => caixa(caixaId).trocarLeitura(leitura, nova),
     encerrar: (caixaId, leitura) => caixa(caixaId).encerrar(leitura),
   }
 }
@@ -244,6 +280,7 @@ function armazem(env: Env): ArmazemRelay {
     ler: (cofreId, tokenHash, desde, limite) => cofre(cofreId).ler(tokenHash, desde, limite),
     gravar: (cofreId, tokenHash, envelopes) => cofre(cofreId).gravar(tokenHash, envelopes),
     apagar: (cofreId, tokenHash) => cofre(cofreId).apagar(tokenHash),
+    aposentar: (cofreId, tokenHash, ate) => cofre(cofreId).aposentar(tokenHash, ate),
   }
 }
 

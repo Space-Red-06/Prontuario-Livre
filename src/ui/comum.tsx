@@ -36,13 +36,13 @@ export function AvisoRascunho({ solto = true }: { solto?: boolean }) {
 }
 
 /** Resultado de uma ação, junto do botão que a pediu. Aparece na vista, mesmo que a página encolha. `vez` muda a cada resultado. */
-export function Resultado({ texto, erro = false, vez }: { texto: string; erro?: boolean; vez?: unknown }) {
+export function Resultado({ texto, erro = false, aviso = false, vez }: { texto: string; erro?: boolean; aviso?: boolean; vez?: unknown }) {
   const ref = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     return depoisDeDesenhar(() => ref.current && mostrar(ref.current))
   }, [texto, vez])
   return (
-    <p ref={ref} className={`${erro ? 'erro' : 'ok-texto'} resultado na-vista`} role={erro ? 'alert' : 'status'}>
+    <p ref={ref} className={`${erro ? 'erro' : aviso ? 'aviso-texto' : 'ok-texto'} resultado na-vista`} role={erro ? 'alert' : 'status'}>
       {texto}
     </p>
   )

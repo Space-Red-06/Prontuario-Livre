@@ -79,6 +79,11 @@ export class ClienteCaixa {
     await this.pedir(this.url(`/envelopes?ate=${ate}`), { method: 'DELETE' })
   }
 
+  /** Psicóloga: troca o token de leitura (recebe o hash do novo). O antigo, num aparelho perdido, para de ler. */
+  async trocarLeitura(hashNova: string): Promise<void> {
+    await this.pedir(this.url('/leitura'), { method: 'PUT', body: JSON.stringify({ leitura: hashNova }) })
+  }
+
   /** Psicóloga: encerra o convite e apaga a caixa. */
   async encerrar(): Promise<void> {
     await this.pedir(this.url(), { method: 'DELETE' })

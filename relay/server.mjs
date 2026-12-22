@@ -14,7 +14,7 @@ import { ehRotaCaixa, regrasCaixa, tratarCaixa } from './caixas.mjs'
 
 /** Armazém em arquivos: um JSON por cofre, gravado de forma atômica (arquivo temporário + rename). */
 export function criarArmazemArquivos(dir) {
-  /** cofreId -> { tokenHash, seq, epoca, itens: Map<id, { seq, env }> } */
+  /** cofreId -> { tokenHash, seq, epoca, aposentado, itens: Map<id, { seq, env }> } */
   const cofres = new Map()
   /** Fila por cofre, para gravações não se atropelarem. */
   const filas = new Map()
@@ -27,7 +27,7 @@ export function criarArmazemArquivos(dir) {
       const salvo = JSON.parse(await readFile(arquivo(id), 'utf8'))
       // Outra requisição pode ter carregado (e já alterado) este cofre enquanto o arquivo era lido.
       if (cofres.has(id)) return cofres.get(id)
-      const cofre = { tokenHash: salvo.tokenHash, seq: salvo.seq, epoca: salvo.epoca, itens: new Map(salvo.itens.map((i) => [i.env.id, i])) }
+      const cofre = { tokenHash: salvo.tokenHash, seq: salvo.seq, epoca: salvo.epoca, aposentado: salvo.aposentado === true, itens: new Map(salvo.itens.map((i) => [i.env.id, i])) }
       cofres.set(id, cofre)
       return cofre
     } catch (e) {
@@ -53,7 +53,7 @@ export function criarArmazemArquivos(dir) {
     await mkdir(dir, { recursive: true })
     const tmp = `${arquivo(id)}.${process.pid}.tmp`
     // flush: força a ida ao disco antes do rename, para uma queda de energia não deixar o arquivo vazio.
-    await writeFile(tmp, JSON.stringify({ tokenHash: cofre.tokenHash, seq: cofre.seq, epoca: cofre.epoca, itens: [...cofre.itens.values()] }), { flush: true })
+    await writeFile(tmp, JSON.stringify({ tokenHash: cofre.tokenHash, seq: cofre.seq, epoca: cofre.epoca, aposentado: cofre.aposentado, itens: [...cofre.itens.values()] }), { flush: true })
     await rename(tmp, arquivo(id))
   }
 
@@ -75,6 +75,7 @@ export function criarArmazemArquivos(dir) {
         const cofre = await carregar(cofreId)
         if (!cofre) return null
         if (!mesmoHash(cofre.tokenHash, tokenHash)) return 'proibido'
+        if (cofre.aposentado) return 'aposentado'
         const novos = [...cofre.itens.values()].filter((i) => i.seq > desde).sort((a, b) => a.seq - b.seq)
         const pagina = novos.slice(0, limite)
         return {
@@ -95,6 +96,8 @@ export function criarArmazemArquivos(dir) {
           cofres.set(cofreId, cofre)
         } else if (!mesmoHash(cofre.tokenHash, tokenHash)) {
           return 'proibido'
+        } else if (cofre.aposentado) {
+          return 'aposentado'
         }
         if (aplicarEnvelopes(cofre, envelopes)) await persistir(cofreId, cofre)
         return cofre.seq
@@ -105,8 +108,21 @@ export function criarArmazemArquivos(dir) {
         const cofre = await carregar(cofreId)
         if (!cofre) return null
         if (!mesmoHash(cofre.tokenHash, tokenHash)) return 'proibido'
+        if (cofre.aposentado) return 'aposentado'
         cofres.delete(cofreId)
         await rm(arquivo(cofreId), { force: true })
+        return true
+      })
+    },
+    aposentar(cofreId, tokenHash, ate) {
+      return emFila(cofreId, async () => {
+        const cofre = await carregar(cofreId)
+        if (cofre && !mesmoHash(cofre.tokenHash, tokenHash)) return 'proibido'
+        if (cofre?.aposentado) return true
+        if (cofre && ate !== null && cofre.seq > ate) return { cursor: cofre.seq }
+        const marca = { tokenHash, seq: 0, aposentado: true, itens: new Map() }
+        cofres.set(cofreId, marca)
+        await persistir(cofreId, marca)
         return true
       })
     },
@@ -199,6 +215,15 @@ export function criarArmazemCaixas(dir) {
         if (!mesmoHash(caixa.leitura, leitura)) return 'proibido'
         if (regrasCaixa.apagarAte(caixa, ate)) await persistir(caixaId, caixa)
         return caixa.itens.size
+      }),
+    trocarLeitura: (caixaId, leitura, nova) =>
+      emFila(caixaId, async () => {
+        const caixa = await carregar(caixaId)
+        if (!caixa) return null
+        if (!mesmoHash(caixa.leitura, leitura)) return 'proibido'
+        caixa.leitura = nova
+        await persistir(caixaId, caixa)
+        return true
       }),
     encerrar: (caixaId, leitura) =>
       emFila(caixaId, async () => {

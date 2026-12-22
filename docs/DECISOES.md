@@ -34,3 +34,7 @@ As três mudanças foram pedidas; aqui ficam as escolhas de como fazer.
 | A prévia é montada um instante depois da tecla, e os botões esperam por ela. | Com a cópia longa, cada letra digitada travava o campo. | Tirar `useDeferredValue` de `Encaminhar.tsx`. |
 | No Financeiro, a coluna vira "Sessões e faltas" quando há falta cobrada no período. | A falta entrava na conta com o nome de sessão. | `rotuloSessoes`, em `PaginaFinanceiro.tsx`. |
 | No diário da paciente, trocar de tela volta ao alto da página. | O aviso de texto recuperado ficava fora da vista. | Tirar o `scrollTo` de `src/diario/App.tsx`. |
+| Com um servidor antigo, o app recusa a troca da chave antes de mudar qualquer coisa. | O servidor antigo não sabe barrar o aparelho perdido, e a troca pareceria feita. | `VERSAO_RELAY_MINIMA`, em `src/sync/trocaDeChave.ts`. |
+| Depois da troca, o link do diário da paciente continua o mesmo. | Refazer cada convite levaria todas as pacientes a instalar de novo. | A troca do token de leitura, em `src/sync/trocaDeChave.ts`, pode criar convites novos no lugar. |
+| Backup feito antes da troca continua abrindo, com a senha da época. | Sem isso, trocar a chave inutilizaria as cópias guardadas. | Não desfazer: é perda de dado, com teste em `trocaDeChave.test.ts`. |
+| Outra janela com a chave antiga não consegue gravar. | Ela regravaria registros que a chave nova não abre. | Não desfazer: é perda de dado, com teste em `trocaDeChave.test.ts`. |

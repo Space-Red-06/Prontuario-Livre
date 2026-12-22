@@ -246,6 +246,16 @@ O serviço que liga os aparelhos (o **relay**) só repassa blocos cifrados: não
 
 O QR leva a chave do cofre: mostre só para o seu aparelho e leia pelo app, não pela câmera do sistema. Sem internet, use **Baixar backup** num aparelho e **Importar backup** no outro.
 
+### Perdeu ou vendeu um aparelho?
+
+Num aparelho que está com você, abra **Sincronização** → **Tirar o acesso de um aparelho perdido** → **Trocar a chave do cofre**. Precisa de internet.
+
+1. O aparelho perdido para de receber e de mandar dados. O que já estava nele continua lá, cifrado com a senha dele.
+2. Mostre o QR code novo em **Parear outro aparelho** e leia em cada um dos seus outros aparelhos (**Sincronização** → **Ler QR code com a câmera**). O que você escreveu neles sem internet não se perde.
+3. Baixe um backup novo. Os antigos continuam abrindo com a senha que valia quando foram feitos.
+
+O diário das pacientes continua pelo mesmo link.
+
 ### Convidar a paciente para o diário
 
 1. Na paciente, aba **Ciclo e humor** → **Diário da paciente** → **Convidar**. Escolha o que ela registra e toque em **Gerar convite**.
