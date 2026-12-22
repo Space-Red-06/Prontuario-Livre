@@ -2,7 +2,9 @@
 
 O que entrou sem um pedido específico: o que mudou, o motivo e como desfazer. Uma linha por mudança que se nota no uso ou no projeto.
 
-## Versão 0.1.3 (PR 30)
+A 0.1.3 não foi publicada: tudo o que está abaixo vai na 0.1.4.
+
+## Versão 0.1.4: revisão geral (PR 30)
 
 | O que mudou | Motivo | Como desfazer |
 |---|---|---|
@@ -21,7 +23,7 @@ O que entrou sem um pedido específico: o que mudou, o motivo e como desfazer. U
 | Com texto ampliado, a barra da paciente mostra "Sessão" e "Dia". | Em duas linhas, ela tomava metade da tela do celular. | Regras `@container` de `.acao-curta`, em `estilos.css`. |
 | `jsdom` entrou como dependência de desenvolvimento. | Testar os formulários com a tela inteira, sem navegador. | Remover junto com `formularios.test.ts` e `telas.test.ts`. |
 
-## Versão seguinte (PRs 31 e 32)
+## Versão 0.1.4: encerramento, cópia e troca de chave (PRs 31 e 32)
 
 As três mudanças foram pedidas; aqui ficam as escolhas de como fazer.
 
