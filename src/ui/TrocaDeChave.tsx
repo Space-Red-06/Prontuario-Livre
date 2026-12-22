@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useCallback, useState } from 'react'
+import { QrNaoServe } from '../cofre/cofre'
 import { SenhaIncorreta } from '../cofre/cripto'
 import { lerLinkPareamento } from '../sync/pareamento'
 import { adotarChave, trocarChaveDoCofre } from '../sync/trocaDeChave'
@@ -157,6 +158,7 @@ export function LerChaveNova({ linkInicial = '', aoConcluir }: { linkInicial?: s
           )
         } catch (err) {
           setResultado(deErro(err))
+          if (err instanceof QrNaoServe) setLink('')
         } finally {
           await sync.recarregar()
           setOcupado(false)

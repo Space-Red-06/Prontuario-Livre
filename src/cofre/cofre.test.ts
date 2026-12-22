@@ -140,6 +140,19 @@ describe('Cofre', () => {
     expect(cofre.obter(id, 'paciente')?.dados.nome).toBe('v3')
   })
 
+  it('abrir logo depois de trancar espera a gravação que ficou em andamento', async () => {
+    const arm = novoArm()
+    const cofre = await Cofre.criar(arm, 's', rapido)
+    const gravarMeta = arm.gravarMeta.bind(arm)
+    arm.gravarMeta = async (chave, valor) => {
+      await new Promise((r) => setTimeout(r, 60))
+      return gravarMeta(chave, valor)
+    }
+    cofre.fechar()
+    void cofre.guardarRascunho('sessao|p|nova', 'última frase')
+    expect((await Cofre.abrir(arm, 's')).rascunho('sessao|p|nova')).toBe('última frase')
+  })
+
   it('rascunho volta depois da senha, cifrado no disco, fora da sincronização e do backup', async () => {
     const arm = novoArm()
     const cofre = await Cofre.criar(arm, 's', rapido)

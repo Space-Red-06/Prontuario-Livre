@@ -9,7 +9,8 @@ import { Agenda } from './ui/agenda/Agenda'
 import { NavegacaoPrincipal } from './ui/NavegacaoPrincipal'
 import { secaoAtual, useSemRegistro } from './ui/navegacao'
 import { ListaLateral } from './ui/ListaLateral'
-import { irComAviso, temTextoNaoSalvo } from './ui/textoNaoSalvo'
+import { guardarAbertos } from './ui/rascunho'
+import { irComAviso, irGuardando, temTextoNaoSalvo } from './ui/textoNaoSalvo'
 import { atualizarAgora, tentarAtualizar, useAtualizacaoPendente } from './ui/atualizacao'
 import { useBloqueioAutomatico } from './ui/bloqueioAuto'
 import { Entrada } from './ui/Entrada'
@@ -139,7 +140,7 @@ function Painel({ cofre, aoBloquear }: { cofre: Cofre; aoBloquear: () => void })
   else if (secao === 'parear') conteudo = <PaginaChaveNova link={linkRecebido?.link} />
   else conteudo = <Pacientes />
 
-  const rotuloSync = !sync.relay ? 'Sem sincronização' : sync.chaveRecusada ? 'Ler QR code novo' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro ao sincronizar' : 'Sincronizado'
+  const rotuloSync = !sync.relay ? 'Sem sincronização' : sync.chaveRecusada ? 'Ler QR novo' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro ao sincronizar' : 'Sincronizado'
   const rotuloSyncCurto = !sync.relay ? 'Local' : sync.chaveRecusada ? 'QR novo' : sync.rodando ? 'Sincronizando…' : sync.erro ? 'Erro' : 'Sincronizado'
 
   return (
@@ -153,7 +154,7 @@ function Painel({ cofre, aoBloquear }: { cofre: Cofre; aoBloquear: () => void })
           <button
             type="button"
             className={`indicador-sync ${sync.erro || sync.chaveRecusada ? 'com-erro' : sync.relay && !sync.rodando ? 'sincronizado' : ''}`}
-            onClick={() => irComAviso('/sincronizacao')}
+            onClick={() => secao !== 'sincronizacao' && irGuardando('/sincronizacao')}
             title={sync.erro ?? undefined}
             aria-label={rotuloSync}
           >
@@ -166,7 +167,7 @@ function Painel({ cofre, aoBloquear }: { cofre: Cofre; aoBloquear: () => void })
           <button
             type="button"
             className="botao-secundario"
-            onClick={() => (!temTextoNaoSalvo() || confirm('Há texto não salvo nesta tela. Bloquear mesmo assim?')) && aoBloquear()}
+            onClick={() => (guardarAbertos() || !temTextoNaoSalvo() || confirm('Há texto não salvo nesta tela. Se você bloquear, ele é apagado. Bloquear mesmo assim?')) && aoBloquear()}
             aria-label="Bloquear"
           >
             <svg className="icone-cadeado" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

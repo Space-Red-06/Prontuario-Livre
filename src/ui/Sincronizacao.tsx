@@ -360,10 +360,12 @@ export function Sincronizacao() {
             <Campo rotulo="Senha do backup" dica="Este arquivo foi feito com outra chave do cofre. Digite a senha do aparelho que o gerou, a que valia naquele dia.">
               <input name="senhaBackup" type="password" autoComplete="off" required />
             </Campo>
-            <button type="button" className="botao-secundario" onClick={() => setBackupAntigo(null)}>
-              Cancelar
-            </button>
-            <button className="botao">Importar</button>
+            <div className="acoes">
+              <button type="button" className="botao-secundario" onClick={() => setBackupAntigo(null)}>
+                Cancelar
+              </button>
+              <button className="botao">Importar</button>
+            </div>
           </form>
         )}
         <ResultadoDaAcao aviso={aviso} onde="backup" />

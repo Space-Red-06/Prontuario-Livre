@@ -38,3 +38,7 @@ As três mudanças foram pedidas; aqui ficam as escolhas de como fazer.
 | Depois da troca, o link do diário da paciente continua o mesmo. | Refazer cada convite levaria todas as pacientes a instalar de novo. | A troca do token de leitura, em `src/sync/trocaDeChave.ts`, pode criar convites novos no lugar. |
 | Backup feito antes da troca continua abrindo, com a senha da época. | Sem isso, trocar a chave inutilizaria as cópias guardadas. | Não desfazer: é perda de dado, com teste em `trocaDeChave.test.ts`. |
 | Outra janela com a chave antiga não consegue gravar. | Ela regravaria registros que a chave nova não abre. | Não desfazer: é perda de dado, com teste em `trocaDeChave.test.ts`. |
+| Tocar no indicador de sincronização no meio da escrita não pergunta nem apaga: o texto espera na tela de origem. | O aviso vermelho chama o toque, e responder "sim" apagava o texto. | Trocar `irGuardando` por `irComAviso` em `App.tsx`. |
+| Nas outras saídas, a pergunta diz que o texto é apagado. | "Sair mesmo assim?" não dizia o que acontecia. | `PERGUNTA`, em `src/ui/textoNaoSalvo.ts`. |
+| Bloquear com texto pela metade não pergunta mais. | O texto volta depois da senha, e a pergunta fazia parecer que não. | Tirar `guardarAbertos()` do botão, em `App.tsx`. |
+| Desbloquear espera a gravação que ficou em andamento. | Quem abrisse logo em seguida podia não ver a última frase. | Não desfazer: é perda de dado, com teste em `cofre.test.ts`. |

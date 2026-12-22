@@ -59,6 +59,9 @@ const META_APARELHO = 'aparelho'
 const META_RASCUNHO = 'rascunho:'
 const META_TROCAS = 'trocas-pendentes'
 
+/** Gravações em andamento, inclusive de um cofre que acabou de trancar: quem abre antes delas não vê o último rascunho. */
+let gravando: Promise<unknown> = Promise.resolve()
+
 export interface OpcoesCofre {
   /** Só para testes: menos iterações de PBKDF2. */
   iteracoes?: number
@@ -70,6 +73,9 @@ export class FalhaAoGravar extends Error {
     super('Não deu para gravar neste aparelho.', { cause: causa })
   }
 }
+
+/** O QR code lido traz a chave daqui ou a de outro cofre: tentar de novo com ele não adianta. */
+export class QrNaoServe extends Error {}
 
 /** Backup feito com outra chave deste cofre: só abre com a senha que o aparelho tinha quando ele foi feito. */
 export class BackupComOutraChave extends Error {
@@ -140,6 +146,7 @@ export class Cofre {
   }
 
   static async abrir(arm: Armazenamento, senha: string): Promise<Cofre> {
+    await gravando
     const embrulho = await arm.lerMeta<ChaveEmbrulhada>(META_CHAVE)
     if (!embrulho) throw new Error('Nenhum cofre neste aparelho.')
     const cofre = await Cofre.carregar(arm, await desembrulharChave(embrulho, senha))
@@ -209,6 +216,7 @@ export class Cofre {
   private emFila<T>(tarefa: () => Promise<T>): Promise<T> {
     const p = this.fila.then(tarefa)
     this.fila = p.catch(() => undefined)
+    gravando = Promise.all([gravando, this.fila]).then(() => undefined)
     return p
   }
 
@@ -461,8 +469,9 @@ export class Cofre {
   async trocarChave(senha: string, dados: unknown, novo?: Uint8Array<ArrayBuffer>, opcoes: OpcoesCofre = {}): Promise<void> {
     const antigo = await this.chaveParaPareamento(senha)
     if (novo) {
-      if (mesmoSegredo(novo, antigo)) throw new Error('Este aparelho já usa esta chave.')
-      if (!(await mesmoCofre(novo, antigo))) throw new Error('Este QR code é de outro cofre.')
+      if (mesmoSegredo(novo, antigo))
+        throw new QrNaoServe('Este QR code é da chave que este aparelho já usa. No aparelho em que a chave foi trocada, toque em "Mostrar QR code" de novo e leia o que aparecer.')
+      if (!(await mesmoCofre(novo, antigo))) throw new QrNaoServe('Este QR code é de outro cofre.')
     }
     if (await this.arm.outraAbaAberta()) throw new Error('Feche as outras janelas e abas do app neste aparelho e tente de novo.')
     const segredo = novo ?? (await gerarSegredoNovo(antigo))

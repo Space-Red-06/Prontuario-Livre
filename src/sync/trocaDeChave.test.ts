@@ -308,7 +308,7 @@ describe('troca da chave do cofre', () => {
     const { computador, notebook } = await tresAparelhos()
     const outro = await Cofre.criar(novoArm(), 'senha', rapido)
     await expect(adotarChave(notebook.cofre, 'senha note', await qrDe(outro, 'senha'))).rejects.toThrow('outro cofre')
-    await expect(adotarChave(notebook.cofre, 'senha note', await qrDe(computador, 'senha pc'))).rejects.toThrow('já usa esta chave')
+    await expect(adotarChave(notebook.cofre, 'senha note', await qrDe(computador, 'senha pc'))).rejects.toThrow('já usa')
   })
 
   it('troca seguida de outra troca, e dois aparelhos que trocaram sem combinar, terminam no mesmo cofre', async () => {

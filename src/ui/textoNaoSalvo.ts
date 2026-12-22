@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { guardarAbertos } from './rascunho'
 import { ir } from './rotas'
 
 type CampoTexto = HTMLTextAreaElement | HTMLInputElement
@@ -65,17 +66,25 @@ export function irSemAviso(caminho: string): void {
   ir(caminho)
 }
 
+const PERGUNTA = 'Há texto não salvo nesta tela. Se você sair, ele é apagado. Sair mesmo assim?'
+
 /** Navega, mas pergunta antes se a tela tem texto não salvo (some ao trocar de tela ou de paciente). */
 export function irComAviso(caminho: string, raiz?: ParentNode | null): void {
-  if (temTextoNaoSalvo(raiz) && !confirm('Há texto não salvo nesta tela. Sair mesmo assim?')) return
+  if (temTextoNaoSalvo(raiz) && !confirm(PERGUNTA)) return
   irSemAviso(caminho)
+}
+
+/** Para um desvio que o próprio app chama no meio da escrita: vai sem perguntar, e o texto espera na tela de origem. */
+export function irGuardando(caminho: string): void {
+  if (guardarAbertos()) irSemAviso(caminho)
+  else irComAviso(caminho)
 }
 
 // Qualquer outra troca de endereço (voltar do navegador, links que chamam `ir` direto) passa por aqui antes
 // de a tela mudar. Registrado ao carregar o módulo, roda antes dos ouvintes de `useRota`.
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', (e) => {
-    const ok = liberado === semHash(window.location.hash) || !temTextoNaoSalvo() || confirm('Há texto não salvo nesta tela. Sair mesmo assim?')
+    const ok = liberado === semHash(window.location.hash) || !temTextoNaoSalvo() || confirm(PERGUNTA)
     liberado = null
     if (!ok) history.replaceState(history.state, '', e.oldURL)
   })

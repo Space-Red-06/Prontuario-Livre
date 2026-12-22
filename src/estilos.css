@@ -1696,9 +1696,10 @@ details.metadados-sessao > summary {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-/* Abaixo de 360 px, o ponto da sincronização fica sozinho num botão de 44 px; o nome vai no aria-label. */
+/* Abaixo de 360 px, o ponto da sincronização fica sozinho num botão de 44 px, com o nome no aria-label.
+   O que pede ação ("QR novo", "Erro") continua escrito. */
 @media (max-width: 359px) {
-  .texto-sync {
+  .indicador-sync:not(.com-erro) .texto-sync {
     position: absolute;
     left: 0;
     top: 0;
@@ -1881,7 +1882,7 @@ textarea {
     justify-content: center;
   }
 }
-@media (min-width: 360px) and (max-width: 599px) {
+@media (max-width: 599px) {
   .rotulo-sync-curto {
     display: inline;
   }
@@ -1915,7 +1916,7 @@ textarea {
   }
 }
 @media (max-width: 359px) {
-  .indicador-sync .ponto-sync {
+  .indicador-sync:not(.com-erro) .ponto-sync {
     margin-right: 0;
   }
 }
@@ -1973,6 +1974,9 @@ textarea {
 }
 
 .pagina-sobre h1,
+.pagina-sincronizacao .campo + .acoes {
+  margin-top: 0.75rem;
+}
 .pagina-sincronizacao h1 {
   font-size: 1.4rem;
   margin: 0.5rem 0 0.75rem;

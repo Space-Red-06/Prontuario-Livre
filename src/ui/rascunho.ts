@@ -55,17 +55,30 @@ export function textosEsperando(cofre: Cofre, pacienteId: string): { rotulo: str
 /** Envio em andamento: salvar pode montar o formulário de novo antes de o rascunho ser apagado. */
 const enviando = new Set<string>()
 /** O que cada formulário aberto tem sem salvar: quem é montado de novo com a mesma chave continua daqui. */
-const abertos = new Map<string, { ler: (() => unknown) | null }>()
+const abertos = new Map<string, Aberto>()
+interface Aberto {
+  ler: (() => unknown) | null
+  /** Sair da tela guarda o texto em vez de apagar (ver guardarAbertos). */
+  manter: boolean
+  recuperado: boolean
+}
+
+/** Antes de sair sem perguntar: o que está escrito fica no rascunho em vez de ser apagado. Devolve se havia algo. */
+export function guardarAbertos(): boolean {
+  const comTexto = [...abertos.values()].filter((a) => (a.ler ? a.ler() !== null : a.recuperado))
+  for (const a of comTexto) a.manter = true
+  return comTexto.length > 0
+}
 
 /**
  * Guarda no cofre, cifrado, o que está escrito e ainda não foi salvo. Volta quando o app tranca sozinho no
  * meio do texto ou é fechado pelo sistema em segundo plano. Sair da tela com o cofre aberto (salvar, cancelar
- * ou confirmar "Sair mesmo assim?") apaga. Formulários usam `Formulario`, que faz isso com todos os campos.
+ * ou confirmar que quer sair) apaga, menos quando quem navega chama `guardarAbertos`. Formulários usam `Formulario`, que faz isso com todos os campos.
  */
 export function useRascunho<T>(chave: ChaveRascunho) {
   const cofre = useCofre()
   const [recuperado] = useState(() => (enviando.has(chave) ? undefined : ((abertos.get(chave)?.ler?.() as T | null | undefined) ?? cofre.rascunho<T>(chave))))
-  const eu = useRef<{ ler: (() => T | null) | null }>({ ler: null })
+  const eu = useRef<Aberto & { ler: (() => T | null) | null }>({ ler: null, manter: false, recuperado: recuperado !== undefined })
   const falta = useRef(false)
   const relogio = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -80,6 +93,7 @@ export function useRascunho<T>(chave: ChaveRascunho) {
   const anotar = useCallback(
     (ler: () => T | null) => {
       eu.current.ler = ler
+      eu.current.manter = false
       falta.current = true
       clearTimeout(relogio.current)
       relogio.current = setTimeout(gravar, ESPERA_MS)
@@ -89,6 +103,7 @@ export function useRascunho<T>(chave: ChaveRascunho) {
 
   const descartar = useCallback(() => {
     eu.current.ler = null
+    eu.current.recuperado = false
     falta.current = true
     gravar()
   }, [gravar])
@@ -117,9 +132,10 @@ export function useRascunho<T>(chave: ChaveRascunho) {
     document.addEventListener('visibilitychange', aoEsconder)
     return () => {
       document.removeEventListener('visibilitychange', aoEsconder)
-      if (cofre.fechado) gravar()
+      const guardar = cofre.fechado || este.manter
+      if (guardar) gravar()
       if (abertos.get(chave) === este) abertos.delete(chave)
-      if (cofre.fechado) return
+      if (guardar) return
       // Um instante depois: o mesmo formulário pode ter sido refeito, e o app pode ter trancado nesse meio tempo.
       setTimeout(() => {
         if (!abertos.has(chave) && !cofre.fechado) descartar()
