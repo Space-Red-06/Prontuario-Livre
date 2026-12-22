@@ -3,14 +3,14 @@
 
 import { useState } from 'react'
 import { interpretarMenstrua, respostasDe } from '../../domain/cadastro'
-import { hojeLocal } from '../../domain/datas'
+import { formatarDia, hojeLocal } from '../../domain/datas'
 import { PRAZO_GUARDA } from '../../domain/guarda'
 import { formatarWhatsApp, numeroWhatsApp } from '../../domain/lembrete'
 import { TIPOS_DA_PACIENTE, type Alerta, type Alergia, type Menstrua, type Paciente } from '../../domain/tipos'
 import { CamposCiclo, CampoGenero, CampoPronomes } from '../CamposCadastro'
 import { lerPronomes } from '../pronomes'
 import { Campo, Dia, lerFormulario, Secao, Vazio } from '../comum'
-import { encerrarConvitesDaPaciente } from '../../sync/caixas'
+import { conviteAtivo, encerrarConvitesDaPaciente } from '../../sync/caixas'
 import { useCofre, useRegistros } from '../contexto'
 import { ir } from '../rotas'
 import { Documentos } from '../documentos/Documentos'
@@ -27,6 +27,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
   const [erroWhatsApp, setErroWhatsApp] = useState<string | null>(null)
   const [ajustando, setAjustando] = useState<string | null>(() => detalheComRascunho(cofre, 'dose', pacienteId) ?? null)
   const hoje = hojeLocal()
+  const comDiario = conviteAtivo(cofre, pacienteId) !== undefined
   const ordenadas = [...medicacoes].sort((a, b) => Number(!!a.dados.fim) - Number(!!b.dados.fim) || a.dados.nome.localeCompare(b.dados.nome, 'pt-BR'))
 
   return (
@@ -326,6 +327,13 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               {paciente.encerramento.encaminhamento && ` · Encaminhamento: ${paciente.encerramento.encaminhamento}`}
             </p>
             <p className="txt-fraco nota">O prontuário continua guardado. O prazo é de {PRAZO_GUARDA}.</p>
+            {comDiario && (
+              <p className="aviso-texto" role="status">
+                {paciente.encerramento.data > hoje
+                  ? `A paciente pode usar o diário até ${formatarDia(paciente.encerramento.data)}.`
+                  : 'O diário no celular da paciente ainda não foi encerrado, porque o servidor não respondeu. O app tenta de novo sozinho.'}
+              </p>
+            )}
             <p className="nota">
               Para mandar um relatório ao novo profissional ou o arquivo de transferência ao novo psicólogo, use{' '}
               <button type="button" className="botao-link" onClick={() => ir(`/paciente/${pacienteId}/encaminhar`)}>
@@ -343,8 +351,14 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
             className="linha-form"
             aoEnviar={async (e) => {
               const f = lerFormulario(e.currentTarget)
-              if (!f.motivo || !confirm('Encerrar o acompanhamento? O prontuário continua guardado.')) return false
-              await cofre.salvar({ ...paciente, status: 'encerrada', encerramento: { data: f.data ?? hoje, motivo: f.motivo, encaminhamento: f.encaminhamento } }, pacienteId)
+              const data = f.data ?? hoje
+              const sobreDiario = comDiario
+                ? ` O diário no celular da paciente ${data > hoje ? `também é encerrado, em ${formatarDia(data)}` : 'também é encerrado'}: ela não consegue mais mandar registros, e os que já chegaram ficam no prontuário.`
+                : ''
+              if (!f.motivo || !confirm(`Encerrar o acompanhamento? O prontuário continua guardado.${sobreDiario}`)) return false
+              await cofre.salvar({ ...paciente, status: 'encerrada', encerramento: { data, motivo: f.motivo, encaminhamento: f.encaminhamento } }, pacienteId)
+              // Sem internet o acompanhamento encerra do mesmo jeito; a busca automática do diário encerra o convite depois.
+              if (data <= hoje) await encerrarConvitesDaPaciente(cofre, pacienteId).catch(() => undefined)
               ir(`/paciente/${pacienteId}`)
               return true
             }}

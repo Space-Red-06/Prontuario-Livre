@@ -270,6 +270,33 @@ describe('diário da paciente de ponta a ponta', () => {
     expect(cofre.listar('diario').filter((d) => d.dados.pacienteId === pacienteId)).toHaveLength(0)
   })
 
+  it('encerrado o acompanhamento, o convite acaba junto, mesmo que a Ficha estivesse sem internet', async () => {
+    const { cofre, pacienteId, convite, dados, aparelho } = await cenario()
+    const diario = await aparelho.aceitar(dados, null)
+    const semRede = () => Promise.reject(new TypeError('Failed to fetch'))
+    const encerrar = (data: string) => cofre.salvar({ ...paciente, status: 'encerrada', encerramento: { data, motivo: 'Alta' } }, pacienteId)
+
+    // Encerramento marcado para depois: o diário continua até lá.
+    await encerrar('2999-01-01')
+    await diario.salvarDia({ data: '2026-12-01', ansioso: 1 })
+    await diario.enviar()
+    expect((await receberDiarios(cofre)).recebidos).toBe(1)
+    expect(cofre.obter(convite.id, 'convite')?.dados.status).toBe('ativo')
+
+    await encerrar('2026-12-02')
+    await expect(encerrarConvitesDaPaciente(cofre, pacienteId, semRede)).rejects.toThrow()
+    expect(cofre.obter(convite.id, 'convite')?.dados.status).toBe('ativo')
+    await diario.salvarDia({ data: '2026-12-02', ansioso: 2 })
+    await diario.enviar()
+
+    // A busca automática traz o que já tinha chegado e encerra.
+    await receberDiarios(cofre)
+    expect(cofre.obter(await cofre.idDeterministico(chaveIdDoDia(pacienteId, '2026-12-02')), 'diario')?.dados.ansioso).toBe(2)
+    expect(cofre.obter(convite.id, 'convite')?.dados.status).toBe('encerrado')
+    await diario.salvarDia({ data: '2026-12-03', ansioso: 3 })
+    expect(await diario.enviar()).toBe('encerrado')
+  })
+
   it('excluir a paciente encerra o convite antes: o celular dela para de enviar', async () => {
     const { cofre, pacienteId, dados, aparelho } = await cenario()
     const diario = await aparelho.aceitar(dados, null)

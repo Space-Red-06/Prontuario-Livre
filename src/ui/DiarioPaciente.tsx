@@ -10,7 +10,7 @@ import { MODULOS, ROTULO_SANGRAMENTO, SINTOMAS_CICLO, type Modulo } from '../con
 import { diferencaDias, formatarDia, hojeLocal } from '../domain/datas'
 import { preenchidoDepois, situacaoAparelhos } from '../domain/diarioPaciente'
 import type { Convite, Paciente, RegistroDiario } from '../domain/tipos'
-import { AVISO_RELOGIO, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
+import { acompanhamentoAcabou, AVISO_RELOGIO, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
 import { enderecoPublicoPadrao } from '../sync/descoberta'
 import { useCofre, useRegistros, useVersaoCofre } from './contexto'
 import { Formulario } from './Formulario'
@@ -62,9 +62,12 @@ export function DiarioPaciente({ pacienteId, paciente }: { pacienteId: string; p
 
   if (convite) return <FaixaComConvite key={convite.id} item={convite} dias={dias} />
 
-  const estado =
-    anterior?.dados.status === 'encerrado'
-      ? `sem convite ativo. O último foi encerrado em ${formatarDia((anterior.dados.encerradoEm ?? anterior.dados.criadoEm).slice(0, 10))}.`
+  const acabou = acompanhamentoAcabou(paciente)
+  const ultimo = anterior?.dados.status === 'encerrado' && `O último foi encerrado em ${formatarDia((anterior.dados.encerradoEm ?? anterior.dados.criadoEm).slice(0, 10))}.`
+  const estado = acabou
+    ? `sem convite ativo. ${ultimo ? `${ultimo} ` : ''}Para convidar, reabra o acompanhamento na Ficha.`
+    : ultimo
+      ? `sem convite ativo. ${ultimo}`
       : 'sem convite. A pessoa registra humor e sono no próprio celular, e os registros chegam aqui cifrados.'
   return (
     <section className="faixa-diario" aria-labelledby="titulo-diario">
@@ -72,14 +75,14 @@ export function DiarioPaciente({ pacienteId, paciente }: { pacienteId: string; p
         <p className="faixa-diario-estado">
           <strong id="titulo-diario">Diário da paciente:</strong> {estado}
         </p>
-        {!formAberto && (
+        {!formAberto && !acabou && (
           <button type="button" className="botao-secundario" onClick={() => setFormAberto(true)}>
             Convidar
           </button>
         )}
       </div>
-      {formAberto && <NovoConvite pacienteId={pacienteId} paciente={paciente} relay={sync.relay} aoCancelar={() => setFormAberto(false)} />}
-      {!formAberto && dias.length > 0 && <UltimosDias dias={dias} />}
+      {formAberto && !acabou && <NovoConvite pacienteId={pacienteId} paciente={paciente} relay={sync.relay} aoCancelar={() => setFormAberto(false)} />}
+      {(!formAberto || acabou) && dias.length > 0 && <UltimosDias dias={dias} />}
     </section>
   )
 }
