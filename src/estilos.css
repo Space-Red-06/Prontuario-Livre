@@ -1974,12 +1974,12 @@ textarea {
 }
 
 .pagina-sobre h1,
-.pagina-sincronizacao .campo + .acoes {
-  margin-top: 0.75rem;
-}
 .pagina-sincronizacao h1 {
   font-size: 1.4rem;
   margin: 0.5rem 0 0.75rem;
+}
+.pagina-sincronizacao .campo + .acoes {
+  margin-top: 0.75rem;
 }
 
 /* Ajuste de dose: abre dentro do item da medicação. */
