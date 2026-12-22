@@ -49,7 +49,7 @@ Para psicólogas e psiquiatras que acompanham oscilações de humor ligadas ao c
 | **Mac** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o arquivo `.dmg` |
 | **Linux** | [Baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.deb` (Ubuntu, Debian, Mint), o `.rpm` (Fedora) ou o `.AppImage` (qualquer um) |
 | **iPhone e iPad** | Pelo Safari, abrindo o [endereço da sua cópia do app](#endereço-do-app) |
-| **Android** | Pelo Chrome, abrindo o [endereço da sua cópia do app](#endereço-do-app), ou [baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.apk` ([em teste](#apk-do-android-em-teste)) |
+| **Android** | Pelo Chrome, abrindo o [endereço da sua cópia do app](#endereço-do-app), ou [baixar](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest) o `.apk` ([como instalar](#apk-do-android)) |
 
 > [!IMPORTANT]
 > **No celular, você precisa de um [endereço](#endereço-do-app), e não é esta página do GitHub.** É o link da **sua cópia** do app, parecido com `https://prontuario-livre.seunome.workers.dev`. Essa cópia é publicada por você, de graça, na Cloudflare, em uns 15 minutos: [veja como](#publicar-na-cloudflare-grátis-uns-15-minutos).
@@ -106,7 +106,7 @@ Se o AppImage não abrir no Ubuntu 22.04 ou mais novo: `sudo apt install libfuse
 
 ### No celular e no tablet
 
-No celular não há arquivo para baixar (só o [APK](#apk-do-android-em-teste) do Android, ainda em teste). O app se instala pelo navegador, a partir do [endereço do app](#endereço-do-app): o link da sua cópia publicada, não esta página. Depois ele ganha ícone, abre em tela cheia e funciona sem internet.
+No celular não há arquivo para baixar (só o [APK](#apk-do-android) do Android). O app se instala pelo navegador, a partir do [endereço do app](#endereço-do-app): o link da sua cópia publicada, não esta página. Depois ele ganha ícone, abre em tela cheia e funciona sem internet.
 
 Com o [endereço](#endereço-do-app) em mãos, mande para o seu celular (por e-mail ou WhatsApp para você) e siga os passos:
 
@@ -119,9 +119,9 @@ Com o [endereço](#endereço-do-app) em mãos, mande para o seu celular (por e-m
 1. Abra o [endereço](#endereço-do-app) no **Chrome**.
 2. Toque em **⋮** → **Instalar app** (ou **Adicionar à tela inicial**).
 
-#### APK do Android (em teste)
+#### APK do Android
 
-Funciona sem o [endereço do app](#endereço-do-app). Baixe o `.apk` em [Releases](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest), abra o arquivo e permita instalar de fontes desconhecidas quando o Android pedir. Ainda não foi testado num celular de verdade. Os arquivos (backup, recibos, planilhas) são salvos pela janela "Salvar como" do Android; se isso, gerar PDF ou ler o QR de pareamento não funcionar, use o app pelo Chrome.
+Funciona sem o [endereço do app](#endereço-do-app). Baixe o `.apk` em [Releases](https://github.com/Space-Red-06/Prontuario-Livre/releases/latest), abra o arquivo e permita instalar de fontes desconhecidas quando o Android pedir. Já foi testado num celular. Os arquivos (backup, recibos, planilhas) são salvos pela janela "Salvar como" do Android; se isso, gerar PDF ou ler o QR de pareamento não funcionar, use o app pelo Chrome.
 
 #### Outras formas de instalar
 

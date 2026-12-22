@@ -94,7 +94,7 @@ Fases e sinais nunca são gravados: são recalculados dos dados brutos.
 | --- | --- |
 | 1 (este esqueleto) | Prontuário, ciclo com fase e confiança, registro diário e gráfico, sinais, cofre cifrado, backup, pareamento por QR, relay, PWA, instaladores de desktop |
 | 2 | Diário da paciente por convite, PDF do prontuário para a paciente, escalas (PHQ-9, GAD-7, Altman, DRSP) após checar licença e SATEPSI, aviso de prazo de guarda, troca da chave do cofre (feita), código de recuperação |
-| 3 | Ritmo social (SRM-5), visão anual/sazonal, LH ou temperatura para localizar ovulação, sincronização direta na rede local, APK Android testado em celular (já sai na release, em teste), assinatura digital ICP-Brasil |
+| 3 | Ritmo social (SRM-5), visão anual/sazonal, LH ou temperatura para localizar ovulação, sincronização direta na rede local, assinatura digital ICP-Brasil |
 
 ## Riscos
 
