@@ -207,7 +207,10 @@ export interface ResumoPeriodo {
   recebidoCentavos: number
   pendenteCentavos: number
   pendentesSemValor: number
+  /** Sessões e faltas cobradas. */
   sessoes: number
+  /** Quantas dessas são falta ou desmarcação cobrada. */
+  faltas: number
   sessoesPagas: number
   sessoesPendentes: number
   sessoesPacote: number
@@ -249,7 +252,7 @@ export function resumirPeriodo(dados: DadosFinanceiros, periodo: string, nomeDe:
     if (!x) meses.set(m, (x = { mes: m, recebidoCentavos: 0, pendenteCentavos: 0, sessoes: 0 }))
     return x
   }
-  const r: ResumoPeriodo = { periodo, recebidoCentavos: 0, pendenteCentavos: 0, pendentesSemValor: 0, sessoes: 0, sessoesPagas: 0, sessoesPendentes: 0, sessoesPacote: 0, porPaciente: [], porMes: [], porForma: {}, lancamentos: [], recibosPendentes: 0 }
+  const r: ResumoPeriodo = { periodo, recebidoCentavos: 0, pendenteCentavos: 0, pendentesSemValor: 0, sessoes: 0, faltas: 0, sessoesPagas: 0, sessoesPendentes: 0, sessoesPacote: 0, porPaciente: [], porMes: [], porForma: {}, lancamentos: [], recibosPendentes: 0 }
 
   const receber = (l: Lancamento) => {
     r.recebidoCentavos += l.valorCentavos
@@ -285,6 +288,7 @@ export function resumirPeriodo(dados: DadosFinanceiros, periodo: string, nomeDe:
       const e = situacao.porSessao.get(s.id)!
       if (noPeriodo(s.dados.data, periodo)) {
         r.sessoes++
+        if (s.dados.tipo !== 'sessao') r.faltas++
         linha(pacienteId).sessoes++
         mes(s.dados.data).sessoes++
         if (e.tipo === 'pacote') r.sessoesPacote++

@@ -5,7 +5,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { formatarDia, hojeLocal } from '../../domain/datas'
 import { documentoEmTextoSimples, faltasNoPerfil, MODELOS, nomeArquivoDocumento, type DadosProfissional, type ModeloCFP } from '../../domain/documentos'
 import type { DocumentoEmitido, Paciente } from '../../domain/tipos'
-import { Secao, Vazio } from '../comum'
+import { Resultado, Secao, Vazio } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
 import { useRota } from '../rotas'
 import { SyncContexto } from '../sincronizacaoAuto'
@@ -78,9 +78,9 @@ export function Documentos({ pacienteId, paciente }: { pacienteId: string; pacie
       <PerfilProfissional profissional={profissional} abrir={editarPerfil} aoFechar={setEditarPerfil} />
 
       {aviso && (
-        <p className="aviso-doc-salvo" role="status">
-          {aviso}
-        </p>
+        <div className="aviso-doc-salvo">
+          <Resultado texto={aviso} />
+        </div>
       )}
 
       {modelo ? (

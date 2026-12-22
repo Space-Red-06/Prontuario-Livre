@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Documento } from '../../domain/relatorio'
 import { useProfissional } from '../financeiro/dados'
 import { SeusDados } from '../financeiro/SeusDados'
@@ -19,8 +19,8 @@ import {
   type Finalidade,
   type Parte,
 } from '../../domain/relatorio'
-import { AvisoRascunho, Campo, Secao, baixarArquivo } from '../comum'
-import { useCofre, useRegistros } from '../contexto'
+import { AvisoRascunho, Campo, Resultado, Secao, baixarArquivo } from '../comum'
+import { useCofre, useRegistros, useVersaoCofre } from '../contexto'
 import { nomeExibido } from '../Pacientes'
 import { chaveRascunho, useEstadoComRascunho, useRascunho } from '../rascunho'
 import { ir } from '../rotas'
@@ -47,6 +47,10 @@ const slugDe = (texto: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+
+/** Os botões aparecem antes e depois da prévia, que pode ter dezenas de telas: o resultado sai junto do que foi tocado. */
+type Onde = 'antes' | 'depois' | 'transferencia'
+type Aviso = { onde: Onde; texto: string; erro?: boolean }
 
 interface TextosEncaminhar {
   finalidade: Finalidade
@@ -100,7 +104,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
   const { finalidade, partes, destinatario, motivo, analise, desde, ate } = textos
   const mudar = (parte: Partial<TextosEncaminhar>) => guardarTextos({ ...textos, ...parte })
   const [sigilo, setSigilo] = useState(false)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<Aviso | null>(null)
   // Depois da primeira correção na prévia, o documento fica congelado e as opções travam: refazer a prévia
   // (ou um render novo, como a sincronização chegando) apagaria o que foi escrito nela.
   const correcoes = useRascunho<{ doc: Documento; html: string }>(chaveRascunho('encaminhar', pacienteId, 'previa'))
@@ -129,32 +133,42 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
 
   const alternarParte = (p: Parte) => mudar({ partes: partes.includes(p) ? partes.filter((x) => x !== p) : [...partes, p] })
 
-  const opcoes = {
-    finalidade,
-    partes,
-    destinatario: destinatario.trim(),
-    motivo: motivo.trim(),
-    analise,
-    desde: desde || undefined,
-    ate: ate || undefined,
-  }
-  const doc = montarRelatorio(
-    {
-      paciente,
-      profissional,
-      medicacoes: medicacoes.map((i) => i.dados),
-      alergias: alergias.map((i) => i.dados),
-      alertas: alertas.map((i) => i.dados),
-      sessoes: sessoes.map((i) => i.dados),
-      menstruacoes: menstruacoes.map((i) => i.dados),
-      diario: diario.map((i) => i.dados),
-      escalas: escalas.map((i) => i.dados),
-      documentos: documentos.map((i) => i.dados),
-    },
-    opcoes,
-    hoje,
+  // A prévia de um prontuário longo demora para montar: vem um instante depois da tecla, sem prender a digitação.
+  // Até lá os botões esperam, para não sair um documento sem as últimas letras.
+  const naPrevia = useDeferredValue(textos)
+  const atrasada = naPrevia !== textos
+  const versao = useVersaoCofre()
+  const doc = useMemo(
+    () =>
+      montarRelatorio(
+        {
+          paciente,
+          profissional,
+          medicacoes: medicacoes.map((i) => i.dados),
+          alergias: alergias.map((i) => i.dados),
+          alertas: alertas.map((i) => i.dados),
+          sessoes: sessoes.map((i) => i.dados),
+          menstruacoes: menstruacoes.map((i) => i.dados),
+          diario: diario.map((i) => i.dados),
+          escalas: escalas.map((i) => i.dados),
+          documentos: documentos.map((i) => i.dados),
+        },
+        {
+          finalidade: naPrevia.finalidade,
+          partes: naPrevia.partes,
+          destinatario: naPrevia.destinatario.trim(),
+          motivo: naPrevia.motivo.trim(),
+          analise: naPrevia.analise,
+          desde: naPrevia.desde || undefined,
+          ate: naPrevia.ate || undefined,
+        },
+        hoje,
+      ),
+    // Os registros mudam só com a versão do cofre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [versao, naPrevia, hoje],
   )
-  const chavePrevia = JSON.stringify([finalidade, partes, destinatario, motivo, analise, desde, ate])
+  const chavePrevia = JSON.stringify(naPrevia)
 
   function aoCorrigir() {
     const pagina = previaRef.current?.firstElementChild
@@ -170,7 +184,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
     setVersaoPrevia((v) => v + 1)
   }
 
-  async function registrarCopia(texto: string) {
+  async function registrarCopia(texto: string, onde: Onde) {
     const registro: DocumentoEmitido = {
       tipo: 'documento',
       pacienteId,
@@ -183,35 +197,35 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
     }
     const anterior = copiaRef.current?.chave === chavePrevia ? copiaRef.current.id : undefined
     copiaRef.current = { id: await cofre.salvar(registro, anterior), chave: chavePrevia }
-    setAviso('Cópia guardada na Ficha, em Documentos.')
+    setAviso({ onde, texto: 'Cópia guardada na Ficha, em Documentos.' })
   }
 
-  function imprimirPrevia() {
+  function imprimirPrevia(onde: Onde) {
     // A prévia é editável e aceita texto colado: limpa antes de reaproveitar o HTML.
     const html = sanitizarHtml(previaRef.current?.innerHTML ?? '')
     const texto = previaRef.current?.innerText ?? ''
     setHtmlImpressao(html)
     setTimeout(() => imprimir(`${doc.titulo} - ${nome}`), 0)
-    void registrarCopia(texto)
+    void registrarCopia(texto, onde)
   }
 
-  async function baixarHtml() {
+  async function baixarHtml(onde: Onde) {
     const html = sanitizarHtml(previaRef.current?.innerHTML ?? '')
     const texto = previaRef.current?.innerText ?? ''
     if (!(await baixarArquivo(`${slug}-${hoje}.html`, paginaHtml(doc.titulo, html), 'text/html;charset=utf-8'))) return
-    await registrarCopia(texto)
+    await registrarCopia(texto, onde)
   }
 
-  async function copiarTexto() {
+  async function copiarTexto(onde: Onde) {
     const texto = previaRef.current?.innerText ?? ''
     try {
       await navigator.clipboard.writeText(texto)
     } catch {
-      setAviso('Não foi possível copiar. Selecione o texto da prévia e copie.')
+      setAviso({ onde, texto: 'Não foi possível copiar. Selecione o texto da prévia e copie.', erro: true })
       return
     }
-    await registrarCopia(texto)
-    setAviso('Copiado')
+    await registrarCopia(texto, onde)
+    setAviso({ onde, texto: 'Texto copiado. Cópia guardada na Ficha, em Documentos.' })
   }
 
   async function baixarTransferencia() {
@@ -247,8 +261,26 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
     await cofre.salvar(registro)
     setSenha('')
     setRepetirSenha('')
-    setAviso('Arquivo gerado.')
+    setAviso({ onde: 'transferencia', texto: 'Arquivo gerado.' })
   }
+
+  const resultado = (onde: Onde) => aviso?.onde === onde && <Resultado texto={aviso.texto} erro={aviso.erro} vez={aviso} />
+  const botoes = (onde: Onde) => (
+    <>
+      <div className="acoes encaminhar-acoes" role="group" aria-label="Gerar o documento">
+        <button type="button" className="botao" disabled={!liberado || atrasada} onClick={() => imprimirPrevia(onde)}>
+          Imprimir ou salvar PDF
+        </button>
+        <button type="button" className="botao-secundario" disabled={!liberado || atrasada} onClick={() => void baixarHtml(onde)}>
+          Baixar arquivo (.html)
+        </button>
+        <button type="button" className="botao-secundario" disabled={!liberado || atrasada} onClick={() => void copiarTexto(onde)}>
+          Copiar texto
+        </button>
+      </div>
+      {resultado(onde)}
+    </>
+  )
 
   return (
     <section className="encaminhar">
@@ -338,25 +370,11 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
       <Secao titulo="Prévia">
         <p className="nota txt-fraco">Você pode corrigir o texto direto na prévia. Depois da primeira correção, as opções acima ficam travadas.</p>
         <p className="nota txt-fraco">O PDF, o arquivo e o texto copiado saem sem cifra: guarde e envie como prontuário.</p>
+        {botoes('antes')}
         <div ref={previaRef} key={`${chavePrevia}:${versaoPrevia}`} onInput={aoCorrigir}>
           <DocumentoVisual doc={congelado ?? doc} editavel nivel={3} />
         </div>
-        <div className="acoes encaminhar-acoes">
-          <button type="button" className="botao" disabled={!liberado} onClick={imprimirPrevia}>
-            Imprimir ou salvar PDF
-          </button>
-          <button type="button" className="botao-secundario" disabled={!liberado} onClick={() => void baixarHtml()}>
-            Baixar arquivo (.html)
-          </button>
-          <button type="button" className="botao-secundario" disabled={!liberado} onClick={() => void copiarTexto()}>
-            Copiar texto
-          </button>
-        </div>
-        {aviso && (
-          <p className="ok-texto" role="status">
-            {aviso}
-          </p>
-        )}
+        {botoes('depois')}
         {htmlImpressao && (
           <Impressao>
             <div dangerouslySetInnerHTML={{ __html: htmlImpressao }} />
@@ -384,6 +402,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
               Baixar arquivo de transferência
             </button>
           </div>
+          {resultado('transferencia')}
           <p className="nota txt-fraco">Depois da transferência, continue guardando o seu prontuário por {PRAZO_GUARDA}.</p>
         </Secao>
       )}

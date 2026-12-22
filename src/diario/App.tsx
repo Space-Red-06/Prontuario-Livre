@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { lerLinkConvite, type DadosConvite } from '../convite/link'
 import { Aparelho, Diario } from './nucleo'
 import { BoasVindas } from './telas/BoasVindas'
@@ -156,6 +156,8 @@ function Painel({ diario, conviteNovo, aoDescartarConvite, aoSair }: { diario: D
   }, [diario])
 
   const [secao, param] = rota.split('/')
+  // Cada tela começa do alto, onde ficam os avisos. Antes dos efeitos das telas, que podem rolar até um trecho.
+  useLayoutEffect(() => window.scrollTo(0, 0), [secao])
   let conteudo
   if (secao === 'historico') conteudo = <Historico diario={diario} />
   else if (secao === 'sobre') conteudo = <Sobre diario={diario} foco={param} conviteNovo={conviteNovo} aoDescartarConvite={aoDescartarConvite} aoSair={aoSair} />

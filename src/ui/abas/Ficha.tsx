@@ -15,8 +15,10 @@ import { useCofre, useRegistros } from '../contexto'
 import { ir } from '../rotas'
 import { Documentos } from '../documentos/Documentos'
 import { ajustarDose } from '../../domain/medicacao'
+import { DiarioDepoisDoFim } from '../Encerramento'
 import { Formulario } from '../Formulario'
 import { chaveRascunho, detalheComRascunho } from '../rascunho'
+import { depoisDeDesenhar } from '../vista'
 
 export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: Paciente }) {
   const cofre = useCofre()
@@ -323,17 +325,11 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
         {paciente.status === 'encerrada' && paciente.encerramento ? (
           <div>
             <p>
-              Encerrado em <Dia dia={paciente.encerramento.data} />: {paciente.encerramento.motivo}
+              {paciente.encerramento.data > hoje ? 'Encerra' : 'Encerrado'} em <Dia dia={paciente.encerramento.data} />: {paciente.encerramento.motivo}
               {paciente.encerramento.encaminhamento && ` · Encaminhamento: ${paciente.encerramento.encaminhamento}`}
             </p>
             <p className="txt-fraco nota">O prontuário continua guardado. O prazo é de {PRAZO_GUARDA}.</p>
-            {comDiario && (
-              <p className="aviso-texto" role="status">
-                {paciente.encerramento.data > hoje
-                  ? `A paciente pode usar o diário até ${formatarDia(paciente.encerramento.data)}.`
-                  : 'O diário no celular da paciente ainda não foi encerrado, porque o servidor não respondeu. O app tenta de novo sozinho.'}
-              </p>
-            )}
+            <DiarioDepoisDoFim pacienteId={pacienteId} data={paciente.encerramento.data} />
             <p className="nota">
               Para mandar um relatório ao novo profissional ou o arquivo de transferência ao novo psicólogo, use{' '}
               <button type="button" className="botao-link" onClick={() => ir(`/paciente/${pacienteId}/encaminhar`)}>
@@ -360,6 +356,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               // Sem internet o acompanhamento encerra do mesmo jeito; a busca automática do diário encerra o convite depois.
               if (data <= hoje) await encerrarConvitesDaPaciente(cofre, pacienteId).catch(() => undefined)
               ir(`/paciente/${pacienteId}`)
+              depoisDeDesenhar(() => window.scrollTo(0, 0))
               return true
             }}
           >

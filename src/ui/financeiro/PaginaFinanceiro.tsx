@@ -18,6 +18,8 @@ import './financeiro.css'
 type Visao = 'mes' | 'ano'
 
 const sessoesN = (n: number) => `${n} ${n === 1 ? 'sessão' : 'sessões'}`
+/** A falta cobrada entra na conta: o nome da coluna diz isso quando há alguma no período. */
+const rotuloSessoes = (r: ResumoPeriodo) => (r.faltas ? 'Sessões e faltas' : 'Sessões')
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const comSinal = (c: number) => `${c > 0 ? '+' : ''}${formatarReais(c)}`
 
@@ -95,10 +97,10 @@ export function PaginaFinanceiro() {
         <div className={`numero${resumo.pendenteCentavos > 0 ? ' pendente' : ''}`}>
           <span className="numero-rotulo">A receber</span>
           <span className="numero-valor">{formatarReais(resumo.pendenteCentavos)}</span>
-          {resumo.pendentesSemValor > 0 && <span className="numero-detalhe">{sessoesN(resumo.pendentesSemValor)} sem valor definido</span>}
+          {resumo.pendentesSemValor > 0 && <span className="numero-detalhe">{resumo.pendentesSemValor} sem valor definido</span>}
         </div>
         <div className="numero">
-          <span className="numero-rotulo">Sessões</span>
+          <span className="numero-rotulo">{rotuloSessoes(resumo)}</span>
           <span className="numero-valor">{resumo.sessoes}</span>
           <span className="numero-detalhe">{`${resumo.sessoesPagas} ${resumo.sessoesPagas === 1 ? 'paga' : 'pagas'} · ${resumo.sessoesPacote} de pacote · ${resumo.sessoesPendentes} ${resumo.sessoesPendentes === 1 ? 'não paga' : 'não pagas'}`}</span>
         </div>
@@ -129,7 +131,7 @@ function MesAMes({ resumo, periodo }: { resumo: ResumoPeriodo; periodo: string }
             <thead>
               <tr>
                 <th>Mês</th>
-                <th className="num">Sessões</th>
+                <th className="num">{rotuloSessoes(resumo)}</th>
                 <th className="num">Recebido</th>
                 <th className="num">A receber</th>
               </tr>
@@ -172,7 +174,7 @@ function PorPaciente({ resumo }: { resumo: ResumoPeriodo }) {
             <thead>
               <tr>
                 <th>Paciente</th>
-                <th className="num col-sessoes">Sessões</th>
+                <th className="num col-sessoes">{rotuloSessoes(resumo)}</th>
                 <th className="num">Recebido</th>
                 <th className="num">A receber</th>
               </tr>

@@ -408,7 +408,7 @@
   html.imprimindo .area-impressao {
     page: documento-cfp;
   }
-  html.imprimindo .area-impressao .doc-secao-titulo {
+  html.imprimindo .area-impressao :is(.doc-secao-titulo, .doc-sessao-titulo, .doc-campo-titulo) {
     break-after: avoid;
   }
   html.imprimindo .area-impressao .doc-paragrafo {

@@ -37,6 +37,6 @@ h1,.doc-titulo{font-size:1.35rem;text-align:center;margin:0 0 1.5rem}.doc-secao-
 .doc-sessao-titulo{margin:.8rem 0 .2rem;font-size:.95rem}p{margin:.3rem 0;white-space:pre-wrap}dl{margin:.3rem 0}dl div{display:flex;gap:.5rem}dt{font-weight:bold}dd{margin:0}
 .doc-campo-titulo{margin-top:.6rem}.doc-local{margin-top:2rem}.doc-assinatura{margin-top:3rem;text-align:center}.doc-linha-assinatura{border-top:1px solid #111;width:16rem;margin:0 auto .3rem}
 .doc-rodape{margin-top:2rem;font-size:.8rem;color:#444;border-top:1px solid #ccc;padding-top:.5rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:.3rem .5rem;text-align:left}
-@page{margin:2cm}
+@page{margin:2cm}.doc-secao-titulo,.doc-sessao-titulo,.doc-campo-titulo{break-after:avoid}
 </style></head><body>${corpoHtml}</body></html>`
 }

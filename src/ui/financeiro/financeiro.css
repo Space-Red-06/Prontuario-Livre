@@ -375,7 +375,9 @@
   .tabela-recebimentos :is(th, td) {
     padding-inline: 0.3rem;
   }
+  /* A descrição quebra onde precisar, e o recibo cabe também em 320 px. */
   .tabela-recebimentos :is(td:nth-child(2), tfoot td:first-child) {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

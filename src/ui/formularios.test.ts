@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { ArmazenamentoIndexedDB } from '../cofre/armazenamento'
 import { Cofre } from '../cofre/cofre'
+import { gerarParConvite, gerarSegredoConvite, gerarTokenLeitura } from '../convite/cripto'
 import { hojeLocal, somarDias } from '../domain/datas'
 import { lerCampos, type Campos } from './campos'
 import { mostrar } from './vista'
@@ -456,6 +457,71 @@ describe('app fechado com texto pela metade', () => {
     await entrar()
     await ate(() => $('.editor-doc [data-recuperado]'))
     expect([...document.querySelectorAll<HTMLInputElement>('.editor-doc input')].map((i) => i.value)).toContain('Escola Azul')
+  })
+})
+
+describe('encerramento sem servidor e cópia para a paciente', () => {
+  it('Ficha, Resumo e Ciclo e humor dizem que o diário segue aberto, sem QR code nem link', async () => {
+    await trancarSozinho()
+    const c = await Cofre.abrir(new ArmazenamentoIndexedDB(), SENHA)
+    const par = await gerarParConvite()
+    await c.salvar({
+      tipo: 'convite',
+      pacienteId: p,
+      segredo: gerarSegredoConvite(),
+      leitura: gerarTokenLeitura(),
+      chavePrivada: par.privada,
+      chavePublica: par.publica,
+      relay: 'https://app.exemplo/api',
+      enderecoDiario: 'https://app.exemplo/diario/',
+      modulos: ['sono'],
+      autorizacao: 'maior',
+      criadoEm: new Date().toISOString(),
+      status: 'ativo',
+    })
+    c.fechar()
+    await entrar()
+    await ir(`/paciente/${p}/ciclo`)
+    await ate(() => botao('Copiar link'))
+    await ir(`/paciente/${p}/ficha`)
+    await escrever(campo(await form(`encerramento|${p}|`), 'motivo'), 'alta')
+    await clicar('Encerrar acompanhamento')
+    const aviso = 'ainda não foi encerrado, porque o servidor não respondeu'
+    await ate(() => $('.acompanhamento-encerrado')?.textContent?.includes(aviso))
+    await ir(`/paciente/${p}/ficha`)
+    await ate(() => botao('Reabrir acompanhamento'))
+    expect(document.body.textContent).toContain(aviso)
+    await ir(`/paciente/${p}/ciclo`)
+    await ate(() => $('.faixa-diario')?.textContent?.includes(aviso))
+    await clicar('Gerenciar')
+    expect($('.convite-link')).toBeNull()
+    expect(['Copiar link', 'Mostrar QR de novo'].map(botao)).toEqual([undefined, undefined])
+    await clicar('Tentar encerrar agora')
+    await ate(() => document.body.textContent!.includes('Não deu para encerrar agora'))
+  })
+
+  it('os botões do documento vêm antes e depois da prévia, e o resultado sai junto do que foi tocado', async () => {
+    vi.stubGlobal('print', () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })
+    await ir(`/paciente/${p}/encaminhar`)
+    await act(async () => (await ate(() => $<HTMLInputElement>('input[name=finalidade][value=paciente]'))).click())
+    const [antes, depois] = await ate(() => {
+      const grupos = [...document.querySelectorAll('[aria-label="Gerar o documento"]')]
+      return grupos.length === 2 && !grupos[0].querySelector('button')!.disabled && grupos
+    })
+    const documento = $('.documento')!
+    expect(antes.compareDocumentPosition(documento)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(depois.compareDocumentPosition(documento)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+    await act(async () => antes.querySelectorAll('button')[2].click())
+    await ate(() => antes.nextElementSibling?.textContent?.includes('Texto copiado'))
+    expect(depois.nextElementSibling).toBeNull()
+  })
+
+  it('o que é digitado chega à prévia', async () => {
+    await ir(`/paciente/${p}/encaminhar`)
+    const analise = await ate(() => [...document.querySelectorAll('label')].find((l) => l.textContent!.startsWith('Análise e síntese'))?.querySelector('textarea'))
+    await escrever(analise, 'síntese nova')
+    await ate(() => $('.documento')?.textContent?.includes('síntese nova'))
   })
 })
 

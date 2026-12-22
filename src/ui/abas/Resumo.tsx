@@ -10,6 +10,7 @@ import { Dia, Secao, Vazio } from '../comum'
 import { useRegistros } from '../contexto'
 import { ir } from '../rotas'
 import { TextosEsperando } from '../TextosEsperando'
+import { AcompanhamentoEncerrado } from '../Encerramento'
 import { ComplementosResumo } from '../alertas/ComplementosResumo'
 import { ParaEstaSessao } from './ParaEstaSessao'
 
@@ -46,6 +47,7 @@ export function Resumo({ pacienteId, paciente }: { pacienteId: string; paciente:
 
   return (
     <div className="grade-resumo">
+      <AcompanhamentoEncerrado pacienteId={pacienteId} paciente={paciente} />
       <TextosEsperando pacienteId={pacienteId} />
       <ParaEstaSessao pacienteId={pacienteId} />
 

@@ -144,6 +144,13 @@ describe('resumirPeriodo', () => {
     expect(fev.recibosPendentes).toBe(0)
   })
 
+  it('diz quantos dos itens do período são faltas cobradas', () => {
+    const falta = { id: 'f', dados: { tipo: 'agendamento', pacienteId: 'p1', data: '2026-01-24', situacao: 'falta' } } as unknown as (typeof dados.sessoes)[number]
+    const jan = resumirPeriodo({ ...dados, sessoes: [...dados.sessoes, falta] }, '2026-01')
+    expect([jan.sessoes, jan.faltas]).toEqual([4, 1])
+    expect(resumirPeriodo(dados, '2026-01').faltas).toBe(0)
+  })
+
   it('ano soma os meses e separa por paciente', () => {
     const ano = resumirPeriodo(dados, '2026')
     expect(ano.recebidoCentavos).toBe(51000)

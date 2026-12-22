@@ -96,6 +96,7 @@ Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúd
 - **Seletor de visões abaixo de 400 px:** uma linha com rolagem horizontal dentro do seletor e sombra na borda que tem mais chips; o chip ativo fica visível ao abrir. Nunca 3 linhas de chips.
 - **Abas da paciente com texto ampliado:** uma linha, com rolagem e sombra na borda; a aba ativa fica visível ao abrir. A barra de ações encurta os rótulos ("Sessão", "Dia", com o nome inteiro no `aria-label`) para continuar em uma linha; só quebra em duas se nem assim couber.
 - **Resumo:** abre com "Para esta sessão" (última avaliação de risco, plano ou resumo da última sessão, próxima na agenda e pendências), antes dos gráficos e listas. Só mostra o que está nos registros.
+- **Acompanhamento encerrado:** o alto do Resumo diz a data ("encerra" se ainda vai chegar) e, se o convite do diário não pôde ser encerrado, avisa. A faixa do diário repete o aviso no lugar do QR code e do link.
 - **Medicação:** mudança de dose por "Ajustar dose": a linha atual termina na véspera e uma nova começa na data, para o histórico e o ◆ do gráfico de humor ficarem certos. Linha encerrada por ajuste não conta como suspensão nos alertas.
 
 ## 5. Toque, teclado e leitores de tela
@@ -129,6 +130,7 @@ Tela **Aparência e acessibilidade** (rodapé, rota `/aparencia`, `src/ui/prefer
 - **Formulário de adicionar** (medicação, alergia, observação): recolhido atrás de "+ Adicionar …" quando a lista já tem itens.
 - **Seletor de nível 0 a 3:** 4 botões de largura igual e no mínimo 44 px, com rótulos Nada, Leve, Moderado e Grave. Quando os rótulos não cabem, dois e dois, nunca três e um. No computador, a grade usa menos colunas antes de partir a linha dos quatro.
 - **Resultado de uma ação:** "Salvo" ou erro aparece junto do botão que a pediu, com `role="status"` ou `role="alert"`, nunca só no topo da tela. Use `Resultado` (`src/ui/comum.tsx`): ele rola até a mensagem quando ela nasce fora da vista ou atrás das barras. Quando a ação troca a data ou o item em edição, a tela volta até onde isso se vê.
+- **Prévia de documento:** os botões de gerar vêm antes e depois dela, porque a cópia de um prontuário longo passa de cem telas no celular. O resultado sai junto do grupo tocado.
 - **Linha que abre (`summary`):** mantém a seta. `display: flex` no `summary` tira a seta: use `list-item`.
 - **Valor em reais:** nunca quebra no meio; encolhe até caber.
 - **Chips de visão de gráfico:** rótulos curtos; abaixo de 400 px, uma linha com rolagem (seção 4.1).
