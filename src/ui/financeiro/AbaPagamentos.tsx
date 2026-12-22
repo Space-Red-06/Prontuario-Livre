@@ -451,29 +451,30 @@ function Recebimentos({ dados }: { dados: DadosFinanceiros }) {
         <Vazio>Nenhum pagamento registrado em {ano}.</Vazio>
       ) : (
         <div className="tabela-rolagem" tabIndex={0} role="region" aria-label={`Recebimentos de ${ano}`}>
-          <table className="tabela tabela-recebimentos">
-            <thead>
-              <tr>
-                <th className="col-data">Data</th>
-                <th>Descrição</th>
-                <th className="col-forma">Forma</th>
-                <th className="num">Valor</th>
-                <th>Recibo</th>
+          {/* Papéis escritos: no cartão mais estreito o CSS troca o display da tabela, e o Safari antes do 17 deixaria de lê-la como tabela. */}
+          <table className="tabela tabela-recebimentos" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" className="col-data">Data</th>
+                <th role="columnheader" className="col-descricao">Descrição</th>
+                <th role="columnheader" className="col-forma">Forma</th>
+                <th role="columnheader" className="num col-valor">Valor</th>
+                <th role="columnheader" className="col-recibo">Recibo</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {resumo.lancamentos.map((l: Lancamento) => (
-                <tr key={`${l.origemTipo}-${l.origem}`}>
+                <tr role="row" key={`${l.origemTipo}-${l.origem}`}>
                   {/* O ano já está escolhido acima da tabela; sem ele, o recibo cabe no celular. */}
-                  <td className="col-data">{formatarDiaCurto(l.data)}</td>
-                  <td>
+                  <td role="cell" className="col-data">{formatarDiaCurto(l.data)}</td>
+                  <td role="cell" className="col-descricao">
                     <span className="data-junto txt-fraco">{formatarDiaCurto(l.data)}</span>
                     {l.descricao}
                     {l.forma && <span className="forma-junto txt-fraco">{ROTULO_FORMA[l.forma]}</span>}
                   </td>
-                  <td className="col-forma">{l.forma ? ROTULO_FORMA[l.forma] : '—'}</td>
-                  <td className="num">{formatarReais(l.valorCentavos)}</td>
-                  <td>
+                  <td role="cell" className="col-forma">{l.forma ? ROTULO_FORMA[l.forma] : '—'}</td>
+                  <td role="cell" className="num col-valor">{formatarReais(l.valorCentavos)}</td>
+                  <td role="cell" className="col-recibo">
                     <label className="opcao caixa-recibo">
                       <input type="checkbox" aria-label="Recibo emitido no Receita Saúde" checked={l.recibo} onChange={(e) => marcarRecibo(cofre, l, e.target.checked)} />
                     </label>
@@ -481,13 +482,13 @@ function Recebimentos({ dados }: { dados: DadosFinanceiros }) {
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td className="col-data" />
-                <td>Total de {resumo.lancamentos.length === 1 ? '1 pagamento' : `${resumo.lancamentos.length} pagamentos`}</td>
-                <td className="col-forma" />
-                <td className="num">{formatarReais(resumo.recebidoCentavos)}</td>
-                <td />
+            <tfoot role="rowgroup">
+              <tr role="row">
+                <td role="cell" className="col-data" />
+                <td role="cell" className="col-descricao">Total de {resumo.lancamentos.length === 1 ? '1 pagamento' : `${resumo.lancamentos.length} pagamentos`}</td>
+                <td role="cell" className="col-forma" />
+                <td role="cell" className="num col-valor">{formatarReais(resumo.recebidoCentavos)}</td>
+                <td role="cell" className="col-recibo" />
               </tr>
             </tfoot>
           </table>

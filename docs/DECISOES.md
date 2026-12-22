@@ -44,3 +44,13 @@ As três mudanças foram pedidas; aqui ficam as escolhas de como fazer.
 | Nas outras saídas, a pergunta diz que o texto é apagado. | "Sair mesmo assim?" não dizia o que acontecia. | `PERGUNTA`, em `src/ui/textoNaoSalvo.ts`. |
 | Bloquear com texto pela metade não pergunta mais. | O texto volta depois da senha, e a pergunta fazia parecer que não. | Tirar `guardarAbertos()` do botão, em `App.tsx`. |
 | Desbloquear espera a gravação que ficou em andamento. | Quem abrisse logo em seguida podia não ver a última frase. | Não desfazer: é perda de dado, com teste em `cofre.test.ts`. |
+
+## Versão 0.1.4: coluna Recibo com texto ampliado (PR 34)
+
+O conserto foi pedido; aqui ficam as escolhas de como fazer.
+
+| O que mudou | Motivo | Como desfazer |
+|---|---|---|
+| Em Recebimentos, com o cartão muito estreito, o valor fica numa linha embaixo da descrição. | Com o texto a 125% ou mais, descrição, valor e recibo lado a lado não cabem no celular. | Tirar o bloco `@container (max-width: 16.5rem)` de `financeiro.css`. |
+| Em celulares de até uns 375 px, a data de Recebimentos fica acima da descrição já no tamanho normal. | Com um total alto, a coluna da descrição partia palavras. | Voltar o limite de `20.5rem` para `17.5rem`, em `financeiro.css`. |
+| Em Por paciente, a contagem de sessões some pela largura do cartão, e não da janela. | A mesma causa cortava o valor no celular deitado com texto ampliado. | Voltar para `@media (max-width: 599px)`, em `financeiro.css`. |

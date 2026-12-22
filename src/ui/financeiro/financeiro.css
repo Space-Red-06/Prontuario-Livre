@@ -332,6 +332,11 @@
   outline-offset: 2px;
 }
 
+/* As colunas mudam pela largura do cartão em rem, e não pela da janela: assim a regra vale também com o texto ampliado. */
+.tabela-rolagem:has(> :is(.tabela-por-paciente, .tabela-recebimentos)) {
+  container-type: inline-size;
+}
+
 /* Por paciente: o nome quebra linha para os valores (o dado principal) caberem; no celular some a contagem. */
 .tabela-por-paciente td:first-child {
   white-space: normal;
@@ -349,29 +354,22 @@
   font-size: 0.8rem;
 }
 
-@media (max-width: 599px) {
+@container (max-width: 34.5rem) {
   .tabela-por-paciente .col-sessoes {
     display: none;
   }
 }
 
-/* Recebimentos: no celular a forma vai para baixo da descrição, para o valor e o recibo ficarem à vista. */
+/* Recebimentos: conforme o cartão estreita, a forma, a data e por fim o valor vão para junto da descrição,
+   para o valor e o recibo ficarem à vista. */
+.tabela-recebimentos .col-descricao {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .forma-junto,
 .data-junto {
   display: none;
-}
-
-/* No mais estreito (320 px, ou texto ampliado), a data também vai para junto da descrição. */
-.tabela-rolagem:has(> .tabela-recebimentos) {
-  container-type: inline-size;
-}
-@container (max-width: 17.5rem) {
-  .tabela-recebimentos .col-data {
-    display: none;
-  }
-  .tabela-recebimentos .data-junto {
-    display: block;
-  }
 }
 
 .caixa-recibo {
@@ -379,7 +377,7 @@
   justify-content: center;
 }
 
-@media (max-width: 599px) {
+@container (max-width: 34.5rem) {
   .tabela-recebimentos .col-forma {
     display: none;
   }
@@ -389,8 +387,64 @@
   .tabela-recebimentos :is(th, td) {
     padding-inline: 0.3rem;
   }
-  .tabela-recebimentos td:nth-child(2) {
-    white-space: normal;
-    overflow-wrap: anywhere;
+}
+
+@container (max-width: 20.5rem) {
+  .tabela-recebimentos .col-data {
+    display: none;
+  }
+  .tabela-recebimentos .data-junto {
+    display: block;
+  }
+}
+
+/* O valor passa para uma linha só dele, embaixo da descrição. Cabe em qualquer largura, sem limite novo a acertar. */
+@container (max-width: 16.5rem) {
+  .tabela-recebimentos,
+  .tabela-recebimentos :is(thead, tbody, tfoot) {
+    display: block;
+  }
+  .tabela-recebimentos tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3.8rem;
+    align-items: center;
+    border-bottom: 1px solid var(--grade);
+  }
+  .tabela-recebimentos tfoot tr {
+    border-top: 2px solid var(--borda);
+  }
+  .tabela-recebimentos :is(thead, tbody, tfoot) :is(th, td) {
+    border: 0;
+  }
+  .tabela-recebimentos .col-descricao {
+    grid-area: 1 / 1;
+  }
+  .tabela-recebimentos .col-recibo {
+    grid-area: 1 / 2;
+    text-align: center;
+  }
+  .tabela-recebimentos td.col-valor {
+    grid-area: 2 / 1 / auto / span 2;
+    padding-top: 0;
+    text-align: left;
+    /* Encolhe até caber, como em .numero-valor. */
+    font-size: min(1em, 10.5cqi);
+  }
+  /* O nome da coluna continua para o leitor de tela. */
+  .tabela-recebimentos th.col-valor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .tabela-recebimentos tfoot .col-descricao {
+    grid-column: 1 / span 2;
+  }
+  .tabela-recebimentos tfoot .col-recibo {
+    display: none;
   }
 }

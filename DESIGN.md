@@ -83,7 +83,7 @@ A ordem das cores segue a ordem do ciclo. Na simulação de Machado (2009), a me
 | Largo | ≥ 1800 | lista lateral, detalhe e, fora do Resumo, coluna de resumo clínico fixa ("Para esta sessão" e medicações em uso) |
 | Baixo | altura < 500, deitado | o topo deixa de ser fixo, o nome da paciente fica menor e os selos vão numa linha com rolagem; alerta de risco continua inteiro |
 
-Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúdo. Nenhum elemento pode passar da largura da tela: tabela e gráfico rolam dentro do próprio contêiner, com foco pelo teclado e rótulos fixos fora da área que rola. O que rola para o lado mostra uma sombra na borda que tem mais conteúdo (`.tabela-rolagem`, `.abas`, `.seletor-visoes`). No celular, a coluna que a pessoa veio ver (valor, recibo) cabe sem rolar.
+Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúdo. Nenhum elemento pode passar da largura da tela: tabela e gráfico rolam dentro do próprio contêiner, com foco pelo teclado e rótulos fixos fora da área que rola. O que rola para o lado mostra uma sombra na borda que tem mais conteúdo (`.tabela-rolagem`, `.abas`, `.seletor-visoes`). No celular, a coluna que a pessoa veio ver (valor, recibo) cabe sem rolar. As colunas de uma tabela mudam pela largura do cartão em `rem` (`@container`), nunca pela da janela, para a regra valer também com o texto ampliado. Em Recebimentos, a forma, a data e por fim o valor vão para junto da descrição (`financeiro.css`).
 
 ## 4.1 Navegação
 
