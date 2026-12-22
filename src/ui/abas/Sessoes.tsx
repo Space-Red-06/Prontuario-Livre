@@ -12,6 +12,8 @@ import { useCofre, useRegistros } from '../contexto'
 import { CamposPagamento, lerPagamento } from '../financeiro/CamposPagamento'
 import { useSituacao } from '../financeiro/dados'
 import { SeloPagamento } from '../financeiro/SeloPagamento'
+import { Formulario } from '../Formulario'
+import { chaveRascunho } from '../rascunho'
 import { ir } from '../rotas'
 
 const ROTULO_RISCO: Record<NivelRisco, string> = {
@@ -51,13 +53,16 @@ function FormularioSessao({
   } · Risco ${ROTULO_RISCO[risco].toLowerCase()}`
 
   return (
-    <form
+    <Formulario
+      rascunho={chaveRascunho('sessao', pacienteId, id ?? 'nova')}
       className="cartao"
-      onSubmit={async (e) => {
-        e.preventDefault()
+      aoEnviar={async (e) => {
         const f = new FormData(e.currentTarget)
         const valorTexto = String(f.get('pg_valor') ?? '').trim()
-        if (valorTexto && lerReais(valorTexto) === undefined) return setErroValor('Valor inválido: use números, como 150 ou 150,00.')
+        if (valorTexto && lerReais(valorTexto) === undefined) {
+          setErroValor('Valor inválido: use números, como 150 ou 150,00.')
+          return false
+        }
         setErroValor(null)
         const registro: Sessao = {
           tipo: 'sessao',
@@ -74,6 +79,7 @@ function FormularioSessao({
         }
         await cofre.salvar(registro, id)
         aoConcluir(registro)
+        return true
       }}
     >
       {!sessao && ultimoPlano?.plano && (
@@ -88,19 +94,19 @@ function FormularioSessao({
         <summary>{resumoMetadados}</summary>
         <div className="linha">
           <Campo rotulo="Data">
-            <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} required />
+            <input type="date" name="data" value={data} onChange={(e) => e.target.value && setData(e.target.value)} required />
           </Campo>
           <Campo rotulo="Modalidade">
-            <select value={modalidade} onChange={(e) => setModalidade(e.target.value === 'online' ? 'online' : 'presencial')}>
+            <select name="modalidade" value={modalidade} onChange={(e) => setModalidade(e.target.value === 'online' ? 'online' : 'presencial')}>
               <option value="presencial">Presencial</option>
               <option value="online">Online</option>
             </select>
           </Campo>
           <Campo rotulo="Duração (min)">
-            <input type="number" min={0} step={5} value={duracao} onChange={(e) => setDuracao(e.target.value)} />
+            <input type="number" name="duracao" min={0} step={5} value={duracao} onChange={(e) => setDuracao(e.target.value)} />
           </Campo>
           <Campo rotulo="Risco avaliado">
-            <select value={risco} onChange={(e) => setRisco(e.target.value as NivelRisco)}>
+            <select name="risco" value={risco} onChange={(e) => setRisco(e.target.value as NivelRisco)}>
               {Object.entries(ROTULO_RISCO).map(([v, r]) => (
                 <option key={v} value={v}>
                   {r}
@@ -141,7 +147,28 @@ function FormularioSessao({
         </button>
         <button className="botao">Salvar sessão</button>
       </div>
-    </form>
+    </Formulario>
+  )
+}
+
+function FormularioRestrito({ pacienteId }: { pacienteId: string }) {
+  const cofre = useCofre()
+  return (
+    <Formulario
+      rascunho={chaveRascunho('restrito', pacienteId)}
+      className="linha-form"
+      aoEnviar={async (e) => {
+        const form = e.currentTarget
+        const texto = String(new FormData(form).get('texto') ?? '').trim()
+        if (!texto) return false
+        await cofre.salvar({ tipo: 'restrito', pacienteId, data: hojeLocal(), texto })
+        form.reset()
+        return true
+      }}
+    >
+      <textarea name="texto" rows={2} placeholder="Nova anotação restrita" aria-label="Nova anotação restrita" />
+      <button className="botao-secundario">Adicionar</button>
+    </Formulario>
   )
 }
 
@@ -166,8 +193,9 @@ export function Sessoes({
   const sessoes = useRegistros('sessao', pacienteId)
   const restritos = useRegistros('restrito', pacienteId)
   const menstruacoes = useRegistros('menstruacao', pacienteId).map((m) => m.dados)
-  const [editando, setEditando] = useState<string | null>(null)
-  const [novaAberta, setNovaAberta] = useState(sessoes.length === 0 || abrirNova)
+  // Com texto recuperado de um bloqueio, o formulário já abre.
+  const [editando, setEditando] = useState<string | null>(() => sessoes.find((s) => cofre.rascunho(chaveRascunho('sessao', pacienteId, s.id)))?.id ?? null)
+  const [novaAberta, setNovaAberta] = useState(sessoes.length === 0 || abrirNova || cofre.rascunho(chaveRascunho('sessao', pacienteId, 'nova')) !== undefined)
   const [salva, setSalva] = useState<Sessao | null>(null)
   const raiz = useRef<HTMLDivElement>(null)
   // Um pedido novo abre o formulário sem apagar o que já foi escrito nele.
@@ -291,20 +319,7 @@ export function Sessoes({
 
       <Secao titulo="Registro restrito">
         <p className="txt-fraco nota">Só para você, não entra no prontuário da paciente.</p>
-        <form
-          className="linha-form"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const texto = String(new FormData(form).get('texto') ?? '').trim()
-            if (!texto) return
-            await cofre.salvar({ tipo: 'restrito', pacienteId, data: hojeLocal(), texto })
-            form.reset()
-          }}
-        >
-          <textarea name="texto" rows={2} placeholder="Nova anotação restrita" aria-label="Nova anotação restrita" />
-          <button className="botao-secundario">Adicionar</button>
-        </form>
+        <FormularioRestrito pacienteId={pacienteId} />
         <ul className="lista-simples">
           {[...restritos]
             .sort((a, b) => (a.dados.data < b.dados.data ? 1 : -1))

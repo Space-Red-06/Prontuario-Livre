@@ -28,8 +28,9 @@ import {
   type ModeloCFP,
 } from '../../domain/documentos'
 import type { AplicacaoEscala, Paciente, Sessao } from '../../domain/tipos'
-import { Campo } from '../comum'
+import { AvisoRascunho, Campo } from '../comum'
 import { DocumentoVisual } from '../exportar/Impressao'
+import { chaveRascunho, useEstadoComRascunho } from '../rascunho'
 
 export interface Emissao {
   doc: Documento
@@ -42,6 +43,7 @@ export interface Emissao {
 
 export interface PropsEditor {
   modelo: ModeloCFP
+  pacienteId: string
   paciente: Paciente
   profissional: DadosProfissional
   /** Nome e CRP que faltam no perfil: sem eles não dá para emitir. */
@@ -61,12 +63,14 @@ type Aviso = { texto: string; bloqueia?: boolean }
 interface PropsModelo extends PropsEditor {
   ctx: ContextoDoc
   setData: (d: DiaISO) => void
+  /** A data veio de um rascunho. */
+  comData: boolean
 }
 
 /** Editor de um documento CFP: campos do modelo, prévia da página e emissão (cópia no prontuário + impressão). */
 export function EditorDocumento(props: PropsEditor) {
-  const [data, setData] = useState(props.hoje)
-  const p: PropsModelo = { ...props, ctx: { paciente: props.paciente, profissional: props.profissional, data }, setData }
+  const [data, setData, comData] = useEstadoComRascunho(chaveRascunho('documento', props.pacienteId, `${props.modelo}|data`), () => props.hoje)
+  const p: PropsModelo = { ...props, ctx: { paciente: props.paciente, profissional: props.profissional, data }, setData, comData }
   if (props.modelo === 'declaracao') return <EditorDeclaracao {...p} />
   if (props.modelo === 'relatorio') return <EditorRelatorio {...p} />
   if (props.modelo === 'contrato') return <EditorContrato {...p} />
@@ -91,6 +95,7 @@ function Moldura({
   finalidade,
   destinatarioPadrao,
   avisos,
+  recuperado,
   children,
 }: {
   props: PropsModelo
@@ -98,10 +103,12 @@ function Moldura({
   finalidade: string
   destinatarioPadrao: string
   avisos: Aviso[]
+  /** O texto veio de um rascunho (ui/rascunho.ts). */
+  recuperado: boolean
   children: ReactNode
 }) {
   const { modelo, ctx, setData, faltasCarimbo } = props
-  const [destinatario, setDestinatario] = useState('')
+  const [destinatario, setDestinatario, comDestinatario] = useEstadoComRascunho(chaveRascunho('documento', props.pacienteId, `${modelo}|destinatario`), () => '')
   const [previa, setPrevia] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const bloqueios = [...(faltasCarimbo.length ? [{ texto: `Preencha ${faltasCarimbo.join(' e ')} em Seus dados: vão no carimbo.`, bloqueia: true }] : []), ...avisos.filter((a) => a.bloqueia)]
@@ -138,6 +145,8 @@ function Moldura({
         </button>
       </header>
 
+      {(recuperado || comDestinatario || props.comData) && <AvisoRascunho />}
+
       <div className="editor-doc-corpo">
         <div className="editor-doc-campos">
           <div className="linha">
@@ -151,7 +160,7 @@ function Moldura({
           {children}
         </div>
 
-        <div className="editor-doc-previa" data-aberta={previa || undefined}>
+        <div className="editor-doc-previa" data-aberta={previa || undefined} tabIndex={0} role="region" aria-label="Como fica o documento">
           <p className="txt-fraco nota previa-rotulo">Como fica o documento</p>
           <div className="previa-moldura">
             <DocumentoVisual doc={doc} nivel={4} />
@@ -192,15 +201,17 @@ function Moldura({
   )
 }
 
+type Secoes = { titulo: string; texto: string }[]
+
 /** Seções de texto que nascem dos campos e passam a ser do usuário assim que ele edita uma delas. */
 function SecoesEditaveis({
   geradas,
   editadas,
   setEditadas,
 }: {
-  geradas: { titulo: string; texto: string }[]
-  editadas: { titulo: string; texto: string }[] | null
-  setEditadas: (s: { titulo: string; texto: string }[] | null) => void
+  geradas: Secoes
+  editadas: Secoes | null
+  setEditadas: (s: Secoes | null) => void
 }) {
   const secoes = editadas ?? geradas
   return (
@@ -227,9 +238,12 @@ function SecoesEditaveis({
 
 function EditorDeclaracao(props: PropsModelo) {
   const { ctx, sessoes, hoje } = props
-  const [c, setC] = useState<CamposDeclaracao>(() => camposDeclaracaoIniciais(sessoes, hoje))
-  const [texto, setTexto] = useState<string | null>(null)
-  const muda = (parte: Partial<CamposDeclaracao>) => setC((v) => ({ ...v, ...parte }))
+  const [{ c, texto }, guardar, recuperado] = useEstadoComRascunho<{ c: CamposDeclaracao; texto: string | null }>(
+    chaveRascunho('documento', props.pacienteId, props.modelo),
+    () => ({ c: camposDeclaracaoIniciais(sessoes, hoje), texto: null }),
+  )
+  const setTexto = (novo: string | null) => guardar({ c, texto: novo })
+  const muda = (parte: Partial<CamposDeclaracao>) => guardar({ c: { ...c, ...parte }, texto })
   const gerado = textoDeclaracao(ctx, c)
   const final = texto ?? gerado
   const doc = gerarDeclaracao(ctx, c, final)
@@ -241,7 +255,7 @@ function EditorDeclaracao(props: PropsModelo) {
   if (termos.length) avisos.push({ texto: `O texto cita ${termos.join(', ')}. A declaração não leva sintomas, diagnóstico nem estados psicológicos (art. 9º, § 1º).` })
 
   return (
-    <Moldura props={props} doc={doc} finalidade={c.finalidade} destinatarioPadrao={nomeNoDocumento(ctx.paciente)} avisos={avisos}>
+    <Moldura props={props} doc={doc} finalidade={c.finalidade} destinatarioPadrao={nomeNoDocumento(ctx.paciente)} avisos={avisos} recuperado={recuperado}>
       <Campo rotulo="Para fins de" dica="A finalidade aparece no texto, como pede o art. 9º.">
         <input value={c.finalidade} placeholder="apresentação ao empregador" onChange={(e) => muda({ finalidade: e.target.value })} />
       </Campo>
@@ -322,7 +336,7 @@ function EditorDeclaracao(props: PropsModelo) {
 
 function EditorRelatorio(props: PropsModelo) {
   const { ctx, sessoes, aplicacoes } = props
-  const [c, setC] = useState<CamposRelatorio>(() => ({
+  const [c, setC, recuperado] = useEstadoComRascunho<CamposRelatorio>(chaveRascunho('documento', props.pacienteId, props.modelo), () => ({
     solicitante: '',
     finalidade: '',
     demanda: ctx.paciente.demanda ?? '',
@@ -332,7 +346,7 @@ function EditorRelatorio(props: PropsModelo) {
     validade: '6 meses',
     notaFinal: true,
   }))
-  const muda = (parte: Partial<CamposRelatorio>) => setC((v) => ({ ...v, ...parte }))
+  const muda = (parte: Partial<CamposRelatorio>) => setC({ ...c, ...parte })
   const doc = gerarRelatorio(ctx, c)
   const frase = fraseEscalasProcedimento(aplicacoes)
   const faltas = faltasNoRelatorio(c)
@@ -341,7 +355,7 @@ function EditorRelatorio(props: PropsModelo) {
   if (!c.validade?.trim()) avisos.push({ texto: 'Falta o prazo de validade, que vai no último parágrafo (art. 17).' })
 
   return (
-    <Moldura props={props} doc={doc} finalidade={c.finalidade} destinatarioPadrao={c.solicitante.trim() || nomeNoDocumento(ctx.paciente)} avisos={avisos}>
+    <Moldura props={props} doc={doc} finalidade={c.finalidade} destinatarioPadrao={c.solicitante.trim() || nomeNoDocumento(ctx.paciente)} avisos={avisos} recuperado={recuperado}>
       <div className="linha">
         <Campo rotulo="Solicitante">
           <input value={c.solicitante} placeholder="a própria paciente, a escola, o juízo" onChange={(e) => muda({ solicitante: e.target.value })} />
@@ -378,9 +392,12 @@ function EditorRelatorio(props: PropsModelo) {
 
 function EditorContrato(props: PropsModelo) {
   const { ctx, sessoes } = props
-  const [c, setC] = useState<CamposContrato>(() => camposContratoIniciais(sessoes))
-  const [editadas, setEditadas] = useState<{ titulo: string; texto: string }[] | null>(null)
-  const muda = (parte: Partial<CamposContrato>) => setC((v) => ({ ...v, ...parte }))
+  const [{ c, editadas }, guardar, recuperado] = useEstadoComRascunho<{ c: CamposContrato; editadas: Secoes | null }>(
+    chaveRascunho('documento', props.pacienteId, props.modelo),
+    () => ({ c: camposContratoIniciais(sessoes), editadas: null }),
+  )
+  const setEditadas = (novas: Secoes | null) => guardar({ c, editadas: novas })
+  const muda = (parte: Partial<CamposContrato>) => guardar({ c: { ...c, ...parte }, editadas })
   const geradas = secoesContrato(c)
   const doc = gerarDeTextos(MODELOS.contrato.titulo, ctx, editadas ?? geradas, c.responsavel)
   const avisos: Aviso[] = []
@@ -389,7 +406,7 @@ function EditorContrato(props: PropsModelo) {
   const padrao = c.responsavel?.trim() || nomeNoDocumento(ctx.paciente)
 
   return (
-    <Moldura props={props} doc={doc} finalidade="Contrato de prestação de serviços psicológicos" destinatarioPadrao={padrao} avisos={avisos}>
+    <Moldura props={props} doc={doc} finalidade="Contrato de prestação de serviços psicológicos" destinatarioPadrao={padrao} avisos={avisos} recuperado={recuperado}>
       <Campo rotulo="Responsável legal" dica="Só para menores de idade ou pessoas sob curatela.">
         <input value={c.responsavel ?? ''} onChange={(e) => muda({ responsavel: e.target.value })} />
       </Campo>
@@ -438,15 +455,18 @@ function EditorContrato(props: PropsModelo) {
 
 function EditorTermo(props: PropsModelo) {
   const { ctx, sessoes, aplicacoes, nuvem } = props
-  const [c, setC] = useState<CamposTermo>(() => ({ sincronizacaoNuvem: nuvem, escalas: aplicacoes.length > 0, online: sessoes.some((s) => s.modalidade === 'online') }))
-  const [editadas, setEditadas] = useState<{ titulo: string; texto: string }[] | null>(null)
-  const muda = (parte: Partial<CamposTermo>) => setC((v) => ({ ...v, ...parte }))
+  const [{ c, editadas }, guardar, recuperado] = useEstadoComRascunho<{ c: CamposTermo; editadas: Secoes | null }>(
+    chaveRascunho('documento', props.pacienteId, props.modelo),
+    () => ({ c: { sincronizacaoNuvem: nuvem, escalas: aplicacoes.length > 0, online: sessoes.some((s) => s.modalidade === 'online') }, editadas: null }),
+  )
+  const setEditadas = (novas: Secoes | null) => guardar({ c, editadas: novas })
+  const muda = (parte: Partial<CamposTermo>) => guardar({ c: { ...c, ...parte }, editadas })
   const geradas = secoesTermo(ctx, c)
   const doc = gerarDeTextos(MODELOS.termo.titulo, ctx, editadas ?? geradas, c.responsavel)
   const padrao = c.responsavel?.trim() || nomeNoDocumento(ctx.paciente)
 
   return (
-    <Moldura props={props} doc={doc} finalidade="Consentimento para o atendimento e o tratamento dos dados" destinatarioPadrao={padrao} avisos={[]}>
+    <Moldura props={props} doc={doc} finalidade="Consentimento para o atendimento e o tratamento dos dados" destinatarioPadrao={padrao} avisos={[]} recuperado={recuperado}>
       <Campo rotulo="Responsável legal" dica="Só para menores de idade ou pessoas sob curatela.">
         <input value={c.responsavel ?? ''} onChange={(e) => muda({ responsavel: e.target.value })} />
       </Campo>

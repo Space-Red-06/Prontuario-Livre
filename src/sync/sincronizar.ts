@@ -101,11 +101,7 @@ export async function sincronizar(cofre: Cofre, cliente?: ClienteRelay): Promise
     cliente = new ClienteRelay(url, cofre.identidade)
   }
 
-  const pendentes = await cofre.pendentes()
-  for (const lote of dividirEmLotes(pendentes)) {
-    await cliente.enviar(lote)
-    await cofre.marcarEnviados(lote)
-  }
+  let enviados = await enviarPendentes(cofre, cliente)
 
   let cursor = (await cofre.arm.lerMeta<number>(META_CURSOR)) ?? 0
   const epocaVista = (await cofre.arm.lerMeta<string>(META_EPOCA)) || undefined
@@ -126,8 +122,38 @@ export async function sincronizar(cofre: Cofre, cliente?: ClienteRelay): Promise
     cursor = r.cursor
     if (!r.maisDados) break
   }
+  // O relay recomeçou vazio e só tem o que mudou depois disso. Manda de novo tudo o que está aqui, senão um
+  // aparelho pareado agora receberia só uma parte do prontuário, sem aviso. A marca de pendente vai para o
+  // disco antes da época: se o envio parar no meio, a próxima rodada continua dele.
+  const recomecou = epocaVista !== undefined && epoca !== epocaVista
+  if (recomecou) await cofre.arm.marcarTodosPendentes()
   await cofre.arm.gravarMeta(META_CURSOR, cursor)
   if (epoca) await cofre.arm.gravarMeta(META_EPOCA, epoca)
+  if (recomecou) enviados += await enviarPendentes(cofre, cliente)
   await cofre.arm.gravarMeta(META_ULTIMA, new Date().toISOString())
-  return { enviados: pendentes.length, recebidos, cursor }
+  return { enviados, recebidos, cursor }
+}
+
+async function enviarPendentes(cofre: Cofre, cliente: ClienteRelay): Promise<number> {
+  const pendentes = await cofre.pendentes()
+  for (const lote of dividirEmLotes(pendentes)) {
+    await cliente.enviar(lote)
+    await cofre.marcarEnviados(lote)
+  }
+  return pendentes.length
+}
+
+/**
+ * Antes de mostrar o QR de pareamento: se o relay não tem nada deste cofre (os dados do servidor foram
+ * apagados em outro aparelho e nada mudou aqui desde então), marca tudo para a próxima sincronização
+ * mandar. Senão, o aparelho novo abriria vazio.
+ */
+export async function conferirCopiaNoRelay(cofre: Cofre, cliente?: ClienteRelay): Promise<void> {
+  if (!cliente) {
+    const url = await relayConfigurado(cofre)
+    if (!url) return
+    cliente = new ClienteRelay(url, cofre.identidade)
+  }
+  const r = await cliente.receber(0)
+  if (r.envelopes.length === 0 && !r.maisDados) await cofre.arm.marcarTodosPendentes()
 }

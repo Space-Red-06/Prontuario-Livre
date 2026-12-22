@@ -50,10 +50,18 @@ export interface Backup {
 
 const META_CHAVE = 'chave-embrulhada'
 const META_APARELHO = 'aparelho'
+const META_RASCUNHO = 'rascunho:'
 
 export interface OpcoesCofre {
   /** Só para testes: menos iterações de PBKDF2. */
   iteracoes?: number
+}
+
+/** A gravação no aparelho falhou (espaço cheio, banco bloqueado): o que está na tela não foi salvo. */
+export class FalhaAoGravar extends Error {
+  constructor(causa: unknown) {
+    super('Não deu para gravar neste aparelho.', { cause: causa })
+  }
 }
 
 const semPendente = ({ id, hlc, iv, ct }: EnvelopeLocal | Envelope): Envelope => ({ id, hlc, iv, ct })
@@ -62,6 +70,13 @@ export class Cofre {
   private itens = new Map<string, Item>()
   private ouvintes = new Set<() => void>()
   private versao = 0
+  /** Textos ainda não salvos, por tela (ver guardarRascunho). */
+  private rascunhos = new Map<string, unknown>()
+  /** Última gravação: as próximas esperam por ela (ver emFila). */
+  private fila: Promise<unknown> = Promise.resolve()
+  private pararDeOuvir: (() => void) | null = null
+  /** O app bloqueou: as telas desmontadas agora guardam o rascunho em vez de apagar. */
+  fechado = false
   /** Envelopes que não puderam ser decifrados (de outro cofre ou corrompidos). */
   ilegiveis = 0
   readonly arm: Armazenamento
@@ -127,7 +142,53 @@ export class Cofre {
         cofre.ilegiveis++
       }
     }
+    for (const env of await arm.metasComPrefixo<Envelope>(META_RASCUNHO)) {
+      try {
+        const { chave, valor } = await decifrar<{ chave: string; valor: unknown }>(cofre.chave, env)
+        cofre.rascunhos.set(chave, valor)
+      } catch {
+        /* rascunho ilegível: fica de fora */
+      }
+    }
+    cofre.pararDeOuvir = arm.aoMudarEmOutraAba((ids) => void cofre.emFila(() => cofre.relerDoDisco(ids)).catch(() => undefined))
     return cofre
+  }
+
+  /**
+   * Chamado ao bloquear: para de ouvir as outras abas. Não limpa a memória aqui, porque uma sincronização
+   * em andamento ainda termina com estes registros; sem ninguém segurando o cofre, o navegador a descarta.
+   */
+  fechar(): void {
+    this.fechado = true
+    this.pararDeOuvir?.()
+    this.pararDeOuvir = null
+  }
+
+  /**
+   * Uma gravação por vez. Sem a fila, uma edição feita enquanto a sincronização aplica o mesmo registro
+   * seria trocada pela versão antiga que veio do outro aparelho, na tela e no disco.
+   */
+  private emFila<T>(tarefa: () => Promise<T>): Promise<T> {
+    const p = this.fila.then(tarefa)
+    this.fila = p.catch(() => undefined)
+    return p
+  }
+
+  /** Outra aba (ou o app instalado e o navegador) gravou estes registros: traz a versão do disco para a memória. */
+  private async relerDoDisco(ids: string[]): Promise<void> {
+    let mudou = false
+    for (const id of ids) {
+      const env = await this.arm.obter(id)
+      if (!env || env.hlc === this.itens.get(id)?.hlc) continue
+      this.relogio.receber(env.hlc)
+      try {
+        await this.absorver(env)
+        mudou = true
+      } catch {
+        /* cofre trocado na outra aba: não é daqui */
+      }
+    }
+    if (mudou) this.notificar()
   }
 
   /**
@@ -171,25 +232,77 @@ export class Cofre {
     return item as Item<RegistroDoTipo<T>>
   }
 
-  async salvar(dados: Registro, id: string = crypto.randomUUID()): Promise<string> {
-    const hlc = this.relogio.gerar()
-    const env = await cifrar(this.chave, id, hlc, { excluido: false, dados } satisfies Conteudo)
-    await this.arm.gravar([{ ...env, pendente: 1 }])
-    this.itens.set(id, { id, hlc, dados })
-    this.notificar()
-    return id
+  /** Grava uma versão nova do registro no disco, sempre à frente da que estiver lá. */
+  private async gravarVersao(id: string, conteudo: Conteudo): Promise<string> {
+    try {
+      const atual = await this.arm.obter(id)
+      if (atual) this.relogio.receber(atual.hlc)
+      const hlc = this.relogio.gerar()
+      const env = await cifrar(this.chave, id, hlc, conteudo)
+      await this.arm.gravar([{ ...env, pendente: 1 }])
+      return hlc
+    } catch (e) {
+      throw new FalhaAoGravar(e)
+    }
   }
 
-  async excluir(id: string): Promise<void> {
-    const hlc = this.relogio.gerar()
-    const env = await cifrar(this.chave, id, hlc, { excluido: true, dados: null } satisfies Conteudo)
-    await this.arm.gravar([{ ...env, pendente: 1 }])
-    this.itens.delete(id)
-    this.notificar()
+  salvar(dados: Registro, id: string = crypto.randomUUID()): Promise<string> {
+    return this.emFila(async () => {
+      const hlc = await this.gravarVersao(id, { excluido: false, dados })
+      this.itens.set(id, { id, hlc, dados })
+      this.arm.avisarMudanca([id])
+      this.notificar()
+      return id
+    })
+  }
+
+  excluir(id: string): Promise<void> {
+    return this.emFila(async () => {
+      await this.gravarVersao(id, { excluido: true, dados: null })
+      this.itens.delete(id)
+      this.arm.avisarMudanca([id])
+      this.notificar()
+    })
+  }
+
+  /**
+   * Guarda, cifrado e só neste aparelho, o texto que a tela ainda não salvou: o bloqueio automático fecha a
+   * tela no meio da sessão e o texto não pode ir junto. null apaga. Não sincroniza nem entra no backup.
+   */
+  guardarRascunho(chave: string, valor: unknown): Promise<void> {
+    const tinha = this.rascunhos.has(chave)
+    if (valor === null) {
+      if (!tinha) return Promise.resolve()
+      this.rascunhos.delete(chave)
+    } else this.rascunhos.set(chave, valor)
+    // As marcas de "texto não salvo" na lista e no Resumo mudam só quando um rascunho aparece ou some.
+    if (tinha !== this.rascunhos.has(chave)) this.notificar()
+    return this.emFila(async () => {
+      const id = META_RASCUNHO + (await idComoUuid(this.chaveIds, `rascunho|${chave}`))
+      if (valor === null) await this.arm.apagarMeta(id)
+      else await this.arm.gravarMeta(id, await cifrar(this.chave, id, 'rascunho', { chave, valor }))
+    })
+  }
+
+  rascunho<T>(chave: string): T | undefined {
+    return this.rascunhos.get(chave) as T | undefined
+  }
+
+  chavesDeRascunho(): string[] {
+    return [...this.rascunhos.keys()]
+  }
+
+  /** Apaga os rascunhos de uma paciente (a chave é `tipo|paciente|detalhe`). Id vazio: os que não são de nenhuma. */
+  async apagarRascunhosDe(pacienteId: string): Promise<void> {
+    for (const chave of this.chavesDeRascunho()) if (chave.split('|')[1] === pacienteId) await this.guardarRascunho(chave, null)
   }
 
   /** Junta envelopes vindos de outro aparelho: para cada id vence o HLC maior. Devolve quantos foram aceitos. */
-  async aplicarRemotos(envelopes: Envelope[], marcarPendente = false): Promise<number> {
+  aplicarRemotos(envelopes: Envelope[], marcarPendente = false): Promise<number> {
+    return this.emFila(() => this.aplicarAgora(envelopes, marcarPendente))
+  }
+
+  private async aplicarAgora(envelopes: Envelope[], marcarPendente: boolean): Promise<number> {
     const aceitos: EnvelopeLocal[] = []
     const ordenados = [...envelopes].sort((a, b) => (a.hlc < b.hlc ? -1 : a.hlc > b.hlc ? 1 : 0))
     for (const env of ordenados) {
@@ -207,6 +320,7 @@ export class Cofre {
     }
     if (aceitos.length) {
       await this.arm.gravar(aceitos)
+      this.arm.avisarMudanca(aceitos.map((a) => a.id))
       this.notificar()
     }
     return aceitos.length

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { formatarDia } from '../domain/datas'
 import { ehDesktop } from './plataforma'
+import { depoisDeDesenhar, irAoRecuperado, mostrar } from './vista'
 
 export function Campo({ rotulo, children, dica }: { rotulo: string; children: ReactNode; dica?: string }) {
   return (
@@ -17,6 +18,30 @@ export function Campo({ rotulo, children, dica }: { rotulo: string; children: Re
 
 export function Vazio({ children }: { children: ReactNode }) {
   return <p className="vazio">{children}</p>
+}
+
+/**
+ * Texto que voltou de um rascunho (ui/rascunho.ts): a tela rola até aqui, porque o formulário pode estar no fim dela.
+ * `solto`: fora de um `Formulario`, é o aviso que marca a tela como não salva (ui/textoNaoSalvo.ts).
+ */
+export function AvisoRascunho({ solto = true }: { solto?: boolean }) {
+  useEffect(() => depoisDeDesenhar(irAoRecuperado), [])
+  return (
+    <p className="aviso-discreto na-vista" role="status" tabIndex={-1} data-nao-salvo={solto || undefined} data-recuperado>
+      Recuperado do que você tinha escrito quando o app bloqueou ou fechou. Ainda não foi salvo.
+    </p>
+  )
+}
+
+/** Resultado de uma ação, junto do botão que a pediu. Aparece na vista, mesmo que a página encolha. `vez` muda a cada resultado. */
+export function Resultado({ texto, erro = false, vez }: { texto: string; erro?: boolean; vez?: unknown }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => depoisDeDesenhar(() => ref.current && mostrar(ref.current)), [texto, vez])
+  return (
+    <p ref={ref} className={`${erro ? 'erro' : 'ok-texto'} resultado na-vista`} role={erro ? 'alert' : 'status'}>
+      {texto}
+    </p>
+  )
 }
 
 export function Dia({ dia }: { dia?: string }) {

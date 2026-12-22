@@ -50,6 +50,8 @@ if (typeof document !== 'undefined') {
 /** Texto digitado (ou formulário marcado) e ainda não salvo dentro de `raiz` (padrão: a área de conteúdo da tela). */
 export function temTextoNaoSalvo(raiz: ParentNode | null = document.querySelector('.conteudo')): boolean {
   if (!raiz) return false
+  // Formulário com campo mudado (ui/Formulario.tsx) ou texto recuperado de um rascunho.
+  if (raiz.querySelector('[data-nao-salvo]')) return true
   const texto = [...raiz.querySelectorAll<CampoTexto>(SELETOR)].some((el) => el.value.trim() !== '' && el.value !== (base.has(el) ? base.get(el) : el.defaultValue))
   return texto || [...raiz.querySelectorAll('form')].some((f) => marcados.has(f))
 }

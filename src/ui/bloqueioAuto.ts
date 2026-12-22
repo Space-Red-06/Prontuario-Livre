@@ -20,7 +20,8 @@ export interface OpcoesBloqueio {
  * - Sem pointerdown nem keydown por `ms` com o app aberto: tranca.
  * - Escondido (outra aba, app em segundo plano, tela apagada) por `ms`: tranca.
  * O navegador atrasa ou pausa timers em segundo plano e com o computador suspenso, então o tempo também
- * é conferido ao voltar a ficar visível e a cada toque. Texto não salvo não impede: segurança vem antes.
+ * é conferido ao voltar a ficar visível e a cada toque. Texto não salvo não impede: segurança vem antes,
+ * e o texto volta depois da senha (ui/rascunho.ts).
  */
 export function ligarBloqueio({ alvo, escondido, trancar, ms = BLOQUEIO_MS, agora = Date.now }: OpcoesBloqueio): () => void {
   let ultimaAtividade = agora()

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { avaliarAlertas, citaAlgum, emUso, metodosContraceptivos, suspensasRecentes } from './alertasMedicacao'
+import { interpretarMenstrua } from './cadastro'
 import type { DiaISO } from './datas'
 import type { Medicacao, Paciente, SituacaoReprodutiva } from './tipos'
 
@@ -348,5 +349,14 @@ describe('revisão clínica: marcas brasileiras, textos e 28 dias', () => {
   it('padrão do diário traz a ressalva de que não é diagnóstico', () => {
     const r = avaliar(paciente({ situacaoReprodutiva: 'gestante', historicoHumorElevado: false }), [], true)
     expect(r.alertas.find((a) => a.regra.id === 'pos-parto-bipolar')?.nota).toContain('não é diagnóstico')
+  })
+
+  it('valproato com "Menstrua atualmente?" sem resposta dá alerta; com "Não se aplica" respondido, não', () => {
+    const semResposta = avaliar(paciente({ nascimento: '1998-01-01', ...interpretarMenstrua(undefined, undefined) }), [med('Depakote', '500 mg')])
+    const alerta = semResposta.alertas.find((a) => a.regra.id === 'valproato-idade-fertil')
+    expect(alerta?.texto).toContain('Se a pessoa pode engravidar')
+    expect(alerta?.nota).toContain('Menstrua atualmente?')
+    const respondido = avaliar(paciente({ nascimento: '1998-01-01', ...interpretarMenstrua('nao', 'nao-se-aplica') }), [med('Depakote', '500 mg')])
+    expect(regrasDo(respondido)).not.toContain('valproato-idade-fertil')
   })
 })

@@ -98,6 +98,15 @@ export async function encerrarConvite(cofre: Cofre, item: Item<Convite>, buscar?
   await cofre.arm.gravarMeta(metaImportado(caixaId), 0)
 }
 
+/**
+ * Encerra todos os convites ativos da paciente, antes de excluir o cadastro. Sem isso, o token que apaga a
+ * caixa some com o convite, e o celular da paciente continua mandando registros que ninguém mais lê.
+ */
+export async function encerrarConvitesDaPaciente(cofre: Cofre, pacienteId: string, buscar?: typeof fetch): Promise<void> {
+  const ativos = cofre.listar('convite').filter((c) => c.dados.pacienteId === pacienteId && c.dados.status === 'ativo')
+  for (const item of ativos) await encerrarConvite(cofre, item, buscar)
+}
+
 /** Mensagem quando chegam registros com horário à frente do relógio deste aparelho. */
 export const AVISO_RELOGIO =
   'Chegaram registros do diário com data à frente do relógio deste computador. Confira a data e a hora do computador; os registros ficam guardados no servidor até lá.'
@@ -144,10 +153,13 @@ export async function importarDaCaixa(cofre: Cofre, conviteId: string, itens: { 
     } else if (conteudo.tipo === 'consentimento') {
       if (convite.consentimento?.aceitoEm !== conteudo.aceitoEm) {
         convite.consentimento = { versao: conteudo.versao, aceitoEm: conteudo.aceitoEm }
+        // Saiu e voltou pelo mesmo link (troca de celular): vale o aceite novo, e os dias voltam a chegar.
+        if (convite.saidaEm && Date.parse(conteudo.aceitoEm) > Date.parse(convite.saidaEm)) delete convite.saidaEm
         mudouConvite = true
       }
     } else if (conteudo.tipo === 'saida') {
-      if (convite.saidaEm !== conteudo.em) {
+      const aceiteDepois = convite.consentimento && Date.parse(convite.consentimento.aceitoEm) > Date.parse(conteudo.em)
+      if (convite.saidaEm !== conteudo.em && !aceiteDepois) {
         convite.saidaEm = conteudo.em
         mudouConvite = true
       }

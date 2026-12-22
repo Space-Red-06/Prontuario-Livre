@@ -20,6 +20,7 @@ import {
 import type { AplicacaoEscala, Paciente } from '../../domain/tipos'
 import { Secao, Vazio } from '../comum'
 import { useCofre, useRegistros } from '../contexto'
+import { detalheComRascunho } from '../rascunho'
 import { ir } from '../rotas'
 import { FormularioEscala, type ResultadoSalvo } from './FormularioEscala'
 import { GraficoEscalas } from './GraficoEscalas'
@@ -38,7 +39,11 @@ export function Escalas({ pacienteId, paciente }: { pacienteId: string; paciente
   const itens = useRegistros('escala', pacienteId)
   const menstruacoes = useRegistros('menstruacao', pacienteId).map((m) => m.dados)
   const hoje = hojeLocal()
-  const [edicao, setEdicao] = useState<Edicao>(null)
+  // Com uma escala pela metade recuperada de um bloqueio, ela já abre.
+  const [edicao, setEdicao] = useState<Edicao>(() => {
+    const [escala, id] = detalheComRascunho(cofre, 'escala', pacienteId)?.split('|') ?? []
+    return escala ? { escala: escala as IdEscala, id: id || undefined } : null
+  })
   const [salvo, setSalvo] = useState<ResultadoSalvo | null>(null)
   const [verTodas, setVerTodas] = useState(false)
 

@@ -341,7 +341,10 @@
 }
 
 @media (pointer: coarse) {
-  .emitido-detalhes summary,
+  .emitido-detalhes summary {
+    min-height: 2.75rem;
+    padding: 0.65rem 0;
+  }
   .acoes-emitido .botao-link,
   .ver-todos-doc,
   .editor-doc-topo .botao-link,

@@ -18,7 +18,6 @@ export function criarArmazemArquivos(dir) {
   const cofres = new Map()
   /** Fila por cofre, para gravações não se atropelarem. */
   const filas = new Map()
-  let dirPronto = null
 
   const arquivo = (id) => join(dir, `${id}.json`)
 
@@ -37,11 +36,24 @@ export function criarArmazemArquivos(dir) {
     }
   }
 
+  /**
+   * Se a gravação falhar (disco cheio), tira o cofre da memória: ela já tinha o envio, e o reenvio do
+   * aparelho receberia "ok" sem nada gravado, perdendo o registro quando o relay reiniciasse.
+   */
   async function persistir(id, cofre) {
-    dirPronto ??= mkdir(dir, { recursive: true })
-    await dirPronto
+    try {
+      await escrever(id, cofre)
+    } catch (e) {
+      cofres.delete(id)
+      throw e
+    }
+  }
+
+  async function escrever(id, cofre) {
+    await mkdir(dir, { recursive: true })
     const tmp = `${arquivo(id)}.${process.pid}.tmp`
-    await writeFile(tmp, JSON.stringify({ tokenHash: cofre.tokenHash, seq: cofre.seq, epoca: cofre.epoca, itens: [...cofre.itens.values()] }))
+    // flush: força a ida ao disco antes do rename, para uma queda de energia não deixar o arquivo vazio.
+    await writeFile(tmp, JSON.stringify({ tokenHash: cofre.tokenHash, seq: cofre.seq, epoca: cofre.epoca, itens: [...cofre.itens.values()] }), { flush: true })
     await rename(tmp, arquivo(id))
   }
 
@@ -107,7 +119,6 @@ export function criarArmazemCaixas(dir) {
   /** caixaId -> { leitura, escrita, seq, itens: Map<id, { seq, env }> } */
   const caixas = new Map()
   const filas = new Map()
-  let pastaPronta = null
 
   const arquivo = (id) => join(pasta, `${id}.json`)
 
@@ -124,11 +135,20 @@ export function criarArmazemCaixas(dir) {
     }
   }
 
+  /** Como nos cofres: gravação que falha tira a caixa da memória, para o reenvio gravar de verdade. */
   async function persistir(id, caixa) {
-    pastaPronta ??= mkdir(pasta, { recursive: true })
-    await pastaPronta
+    try {
+      await escrever(id, caixa)
+    } catch (e) {
+      caixas.delete(id)
+      throw e
+    }
+  }
+
+  async function escrever(id, caixa) {
+    await mkdir(pasta, { recursive: true })
     const tmp = `${arquivo(id)}.${process.pid}.tmp`
-    await writeFile(tmp, JSON.stringify({ leitura: caixa.leitura, escrita: caixa.escrita, seq: caixa.seq, itens: [...caixa.itens.values()] }))
+    await writeFile(tmp, JSON.stringify({ leitura: caixa.leitura, escrita: caixa.escrita, seq: caixa.seq, itens: [...caixa.itens.values()] }), { flush: true })
     await rename(tmp, arquivo(id))
   }
 

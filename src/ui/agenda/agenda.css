@@ -53,6 +53,10 @@
   cursor: pointer;
 }
 
+a.botao-secundario {
+  color: inherit;
+}
+
 a.botao,
 a.botao-secundario {
   display: inline-flex;
@@ -60,10 +64,6 @@ a.botao-secundario {
   justify-content: center;
   text-decoration: none;
   min-height: 2.75rem;
-}
-
-.aviso-texto {
-  color: var(--agenda-aviso);
 }
 
 .perigo-texto {
@@ -571,10 +571,14 @@ a.botao-secundario {
   min-height: 2.75rem;
 }
 
-/* Lembretes: o nome quebra linha, o botão fica sempre à direita. */
-.agenda-lembrete {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+/* Lembretes: nome e botão na mesma linha quando cabem; senão, o botão desce, sem espremer nem cobrir o nome. */
+.agenda-lembrete > span {
+  flex: 1 1 11rem;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.agenda-lembrete > a {
+  max-width: 100%;
 }
 
 /* Campos dos diálogos e do número de WhatsApp com 44 px de altura no toque. */

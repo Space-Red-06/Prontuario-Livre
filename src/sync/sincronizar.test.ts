@@ -3,17 +3,18 @@
 
 import 'fake-indexeddb/auto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
-import { criarRelay } from '../../relay/server.mjs'
+import { tratarRequisicao } from '../../relay/nucleo.mjs'
+import { criarArmazemArquivos, criarRelay } from '../../relay/server.mjs'
 import { ArmazenamentoIndexedDB } from '../cofre/armazenamento'
 import { Cofre } from '../cofre/cofre'
 import type { Paciente, Sessao } from '../domain/tipos'
 import { ClienteRelay, ErroRelay } from './cliente'
-import { apagarCofreNoRelay, configurarRelay, dividirEmLotes, relayConfigurado, relayDesligado, sincronizar } from './sincronizar'
+import { apagarCofreNoRelay, conferirCopiaNoRelay, configurarRelay, dividirEmLotes, relayConfigurado, relayDesligado, sincronizar } from './sincronizar'
 import { criarLinkPareamento, lerLinkPareamento } from './pareamento'
 
 const rapido = { iteracoes: 1000 }
@@ -202,6 +203,52 @@ describe('sincronização pelo relay', () => {
     expect(await celular.arm.lerMeta('sync-epoca')).toBe('epoca-nova')
     // Mesma época: segue do cursor.
     expect(await sincronizar(celular, falso)).toMatchObject({ recebidos: 0, cursor: 1 })
+  })
+
+  it('dados do servidor apagados: quem segue sincronizando manda tudo de novo, e o aparelho novo recebe tudo', async () => {
+    const { computador, celular } = await parear()
+    for (let i = 0; i < 5; i++) await computador.salvar(paciente(`antiga ${i}`))
+    await sincronizar(computador)
+    await sincronizar(celular)
+    await apagarCofreNoRelay(celular)
+    await computador.salvar(paciente('nova'))
+    await sincronizar(computador)
+    const outro = await Cofre.instalarChave(novoArm(), await computador.chaveParaPareamento('senha pc'), 'senha 3', rapido)
+    await configurarRelay(outro, url)
+    await sincronizar(outro)
+    expect(outro.listar('paciente')).toHaveLength(6)
+  })
+
+  it('antes do QR: servidor sem nada deste cofre faz a próxima sincronização mandar tudo', async () => {
+    const { computador, celular } = await parear()
+    await computador.salvar(paciente('Ana'))
+    await sincronizar(computador)
+    await conferirCopiaNoRelay(computador)
+    expect(await computador.pendentes()).toHaveLength(0)
+    await apagarCofreNoRelay(celular)
+    await conferirCopiaNoRelay(computador)
+    expect(await computador.pendentes()).toHaveLength(1)
+  })
+
+  it.skipIf(!!externo)('disco do relay cheio: o reenvio só dá certo quando grava de verdade', async () => {
+    const pasta = await mkdtemp(join(tmpdir(), 'relay-cheio-'))
+    const chamar = (armazem: ReturnType<typeof criarArmazemArquivos>) => ((u: string, i: RequestInit) => tratarRequisicao(new Request(u, i), armazem)) as unknown as typeof fetch
+    const pc = await Cofre.criar(novoArm(), 's', rapido)
+    const cliente = new ClienteRelay('https://r.exemplo/api', pc.identidade, chamar(criarArmazemArquivos(pasta)))
+    await pc.salvar(paciente('1'))
+    await sincronizar(pc, cliente)
+    // Uma pasta no lugar do arquivo temporário faz a gravação falhar, como o disco cheio.
+    const temporario = join(pasta, `${pc.identidade.cofreId}.json.${process.pid}.tmp`)
+    await mkdir(temporario)
+    await pc.salvar(paciente('2'))
+    await expect(sincronizar(pc, cliente)).rejects.toThrow()
+    await expect(sincronizar(pc, cliente)).rejects.toThrow()
+    await rm(temporario, { recursive: true })
+    await sincronizar(pc, cliente)
+    const novo = await Cofre.instalarChave(novoArm(), await pc.chaveParaPareamento('s'), 's', rapido)
+    await sincronizar(novo, new ClienteRelay('https://r.exemplo/api', novo.identidade, chamar(criarArmazemArquivos(pasta))))
+    expect(novo.listar('paciente')).toHaveLength(2)
+    await rm(pasta, { recursive: true, force: true })
   })
 
   it('o relay valida os envelopes', async () => {

@@ -158,7 +158,7 @@ function Painel({ diario, conviteNovo, aoDescartarConvite, aoSair }: { diario: D
   const [secao, param] = rota.split('/')
   let conteudo
   if (secao === 'historico') conteudo = <Historico diario={diario} />
-  else if (secao === 'sobre') conteudo = <Sobre diario={diario} conviteNovo={conviteNovo} aoDescartarConvite={aoDescartarConvite} aoSair={aoSair} />
+  else if (secao === 'sobre') conteudo = <Sobre diario={diario} foco={param} conviteNovo={conviteNovo} aoDescartarConvite={aoDescartarConvite} aoSair={aoSair} />
   else conteudo = <Hoje diario={diario} diaInicial={secao === 'dia' ? param : undefined} />
 
   const atual = secao === 'historico' ? 'historico' : secao === 'sobre' ? 'sobre' : 'hoje'

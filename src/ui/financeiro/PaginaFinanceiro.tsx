@@ -320,8 +320,8 @@ function Exportar({ periodo, resumo }: { periodo: string; resumo: ResumoPeriodo 
           type="button"
           className="botao"
           disabled={bloqueado}
-          onClick={() => {
-            baixarArquivo(`receita-saude-${periodo}.csv`, lote.csv, 'text/csv')
+          onClick={async () => {
+            if (!(await baixarArquivo(`receita-saude-${periodo}.csv`, lote.csv, 'text/csv'))) return
             setBaixado(true)
             setMarcados(null)
           }}

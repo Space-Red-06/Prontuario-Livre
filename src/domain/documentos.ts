@@ -3,6 +3,7 @@
 
 import { formatarDia, type DiaISO } from './datas'
 import { textoResumoEscalas } from './escalas'
+import { PRAZO_GUARDA } from './guarda'
 import type { BlocoDoc, Documento } from './relatorio'
 import type { AplicacaoEscala, Paciente, Sessao } from './tipos'
 
@@ -276,8 +277,7 @@ export function secoesContrato(c: CamposContrato): { titulo: string; texto: stri
     },
     {
       titulo: '5. Registro e guarda',
-      texto:
-        'As sessões são registradas em prontuário, como exige o Conselho Federal de Psicologia (Res. CFP 01/2009). A pessoa atendida tem direito de acesso ao prontuário. O prontuário é guardado por no mínimo 5 anos, com sigilo.',
+      texto: `As sessões são registradas em prontuário, como exige o Conselho Federal de Psicologia (Res. CFP 01/2009). A pessoa atendida tem direito de acesso ao prontuário. O prontuário é guardado, com sigilo, por ${PRAZO_GUARDA}.`,
     },
   ]
   if (c.modalidade !== 'presencial') {
@@ -352,8 +352,7 @@ export function secoesTermo(ctx: ContextoDoc, c: CamposTermo): { titulo: string;
     },
     {
       titulo: '2. Registro em prontuário',
-      texto:
-        'O atendimento é registrado em prontuário, como exige o Conselho Federal de Psicologia (Res. CFP 01/2009). Tenho direito de acesso ao prontuário e a cópias dos documentos emitidos sobre mim. O prontuário é guardado por no mínimo 5 anos.',
+      texto: `O atendimento é registrado em prontuário, como exige o Conselho Federal de Psicologia (Res. CFP 01/2009). Tenho direito de acesso ao prontuário e a cópias dos documentos emitidos sobre mim. O prontuário é guardado por ${PRAZO_GUARDA}.`,
     },
     {
       titulo: '3. Proteção dos dados',

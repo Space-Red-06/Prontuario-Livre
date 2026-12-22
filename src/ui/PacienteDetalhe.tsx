@@ -38,6 +38,7 @@ export function PacienteDetalhe({ id, aba = 'resumo' }: { id: string; aba?: stri
   const abaDoTopo = aba === 'escalas' ? 'ciclo' : aba
   const raiz = useRef<HTMLDivElement>(null)
   const refSubabas = useChipAtivoVisivel<HTMLDivElement>(aba)
+  const refAbas = useChipAtivoVisivel<HTMLElement>(abaDoTopo)
   const largo = useMidia('(min-width: 1800px)')
   const item = cofre.obter(id, 'paciente')
   const alergias = useRegistros('alergia', id)
@@ -104,11 +105,13 @@ export function PacienteDetalhe({ id, aba = 'resumo' }: { id: string; aba?: stri
       </header>
 
       <nav className="acoes-paciente" aria-label="Registrar">
-        <button type="button" className="botao" onClick={() => irSeguro(`/paciente/${id}/sessoes?nova=1&t=${Date.now()}`, 'sessoes')}>
-          Nova sessão
+        <button type="button" className="botao" aria-label="Nova sessão" onClick={() => irSeguro(`/paciente/${id}/sessoes?nova=1&t=${Date.now()}`, 'sessoes')}>
+          <span className="acao-longa">Nova sessão</span>
+          <span className="acao-curta">Sessão</span>
         </button>
-        <button type="button" className="botao-secundario" onClick={() => irSeguro(`/paciente/${id}/ciclo?registrar=dia&t=${Date.now()}`, 'ciclo')}>
-          Registrar dia
+        <button type="button" className="botao-secundario" aria-label="Registrar dia" onClick={() => irSeguro(`/paciente/${id}/ciclo?registrar=dia&t=${Date.now()}`, 'ciclo')}>
+          <span className="acao-longa">Registrar dia</span>
+          <span className="acao-curta">Dia</span>
         </button>
         {p.acompanharCiclo && (
           <button type="button" className="botao-secundario" onClick={() => irSeguro(`/paciente/${id}/ciclo?foco=menstruacao&t=${Date.now()}`, 'ciclo')}>
@@ -117,7 +120,7 @@ export function PacienteDetalhe({ id, aba = 'resumo' }: { id: string; aba?: stri
         )}
       </nav>
 
-      <nav className="abas" aria-label="Seções do prontuário">
+      <nav ref={refAbas} className="abas" aria-label="Seções do prontuário">
         {ABAS.map((a) => (
           <button
             key={a.id}

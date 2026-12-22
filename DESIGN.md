@@ -83,7 +83,7 @@ A ordem das cores segue a ordem do ciclo. Na simulação de Machado (2009), a me
 | Largo | ≥ 1800 | lista lateral, detalhe e, fora do Resumo, coluna de resumo clínico fixa ("Para esta sessão" e medicações em uso) |
 | Baixo | altura < 500, deitado | o topo deixa de ser fixo, o nome da paciente fica menor e os selos vão numa linha com rolagem; alerta de risco continua inteiro |
 
-Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúdo. Nenhum elemento pode passar da largura da tela: tabela e gráfico rolam dentro do próprio contêiner, com foco pelo teclado e rótulos fixos fora da área que rola.
+Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúdo. Nenhum elemento pode passar da largura da tela: tabela e gráfico rolam dentro do próprio contêiner, com foco pelo teclado e rótulos fixos fora da área que rola. O que rola para o lado mostra uma sombra na borda que tem mais conteúdo (`.tabela-rolagem`, `.abas`, `.seletor-visoes`). No celular, a coluna que a pessoa veio ver (valor, recibo) cabe sem rolar.
 
 ## 4.1 Navegação
 
@@ -94,6 +94,7 @@ Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúd
 - **Topo:** marca "Prontuário Livre", só "Prontuário" abaixo de 600 px (volta a Pacientes), estado da sincronização com rótulo e o cadeado de bloquear.
 - **Abas da paciente:** no máximo 5, nesta ordem: Resumo, Sessões, Ciclo e humor (curto "Ciclo"), Pagamentos (curto "R$", lido como "R$ Pagamentos") e Ficha. Recurso novo entra numa aba existente: diário da paciente e escalas em Ciclo e humor (as escalas como visão "Escalas (PHQ-9, GAD-7)"), documentos do CFP na Ficha.
 - **Seletor de visões abaixo de 400 px:** uma linha com rolagem horizontal dentro do seletor e sombra na borda que tem mais chips; o chip ativo fica visível ao abrir. Nunca 3 linhas de chips.
+- **Abas da paciente com texto ampliado:** uma linha, com rolagem e sombra na borda; a aba ativa fica visível ao abrir. A barra de ações encurta os rótulos ("Sessão", "Dia", com o nome inteiro no `aria-label`) para continuar em uma linha; só quebra em duas se nem assim couber.
 - **Resumo:** abre com "Para esta sessão" (última avaliação de risco, plano ou resumo da última sessão, próxima na agenda e pendências), antes dos gráficos e listas. Só mostra o que está nos registros.
 - **Medicação:** mudança de dose por "Ajustar dose": a linha atual termina na véspera e uma nova começa na data, para o histórico e o ◆ do gráfico de humor ficarem certos. Linha encerrada por ajuste não conta como suspensão nos alertas.
 
@@ -126,9 +127,13 @@ Tela **Aparência e acessibilidade** (rodapé, rota `/aparencia`, `src/ui/prefer
 - **Alerta fixado:** risco, clínico ou administrativo, cada um com o seu estilo. O de risco segue a regra clínica 5.
 - **Barra de ações da paciente:** Nova sessão (primária), Registrar humor e Menstruação. No celular, fica fixa no rodapé com a área segura.
 - **Formulário de adicionar** (medicação, alergia, observação): recolhido atrás de "+ Adicionar …" quando a lista já tem itens.
-- **Seletor de nível 0 a 3:** 4 botões de largura igual e no mínimo 44 px, com rótulos Nada, Leve, Moderado e Grave.
+- **Seletor de nível 0 a 3:** 4 botões de largura igual e no mínimo 44 px, com rótulos Nada, Leve, Moderado e Grave. Quando os rótulos não cabem, dois e dois, nunca três e um. No computador, a grade usa menos colunas antes de partir a linha dos quatro.
+- **Resultado de uma ação:** "Salvo" ou erro aparece junto do botão que a pediu, com `role="status"` ou `role="alert"`, nunca só no topo da tela. Use `Resultado` (`src/ui/comum.tsx`): ele rola até a mensagem quando ela nasce fora da vista ou atrás das barras. Quando a ação troca a data ou o item em edição, a tela volta até onde isso se vê.
+- **Linha que abre (`summary`):** mantém a seta. `display: flex` no `summary` tira a seta: use `list-item`.
+- **Valor em reais:** nunca quebra no meio; encolhe até caber.
 - **Chips de visão de gráfico:** rótulos curtos; abaixo de 400 px, uma linha com rolagem (seção 4.1).
-- **Aviso discreto** (`.aviso-discreto`, `.aviso-atualizacao`): uma linha em cinza com borda fina, sem cor de alerta, para lembrete de backup e versão nova do app. Nunca bloqueia a tela; sempre tem uma saída ("Lembrar daqui a 30 dias").
+- **Aviso discreto** (`.aviso-discreto`, `.aviso-atualizacao`): uma linha em cinza com borda fina, sem cor de alerta, para lembrete de backup e versão nova do app. Nunca bloqueia a tela; sempre tem uma saída ("Lembrar daqui a 30 dias"). Também marca o texto recuperado de um bloqueio (`AvisoRascunho`), no topo do formulário; a tela rola até ele.
+- **Formulário:** todo `<form>` do prontuário é um `Formulario` (`src/ui/Formulario.tsx`), com a chave do rascunho e `name` em cada campo: o que não foi salvo volta depois do bloqueio ou do fechamento do app. Formulário que abre com um botão já abre se houver rascunho. Na lista, a paciente leva o selo "Texto não salvo", e o Resumo dá o atalho. Senha nunca entra no rascunho.
 - **Avisos sobre os dados:** curtos, em `.nota txt-fraco`, perto da ação de risco (QR de pareamento, convite do diário, exportações sem cifra, criação da senha). A lista completa fica em Sobre → Seus dados.
 - **Datas:** dd/mm dentro do ano corrente e dd/mm/aaaa fora dele. Intervalos como "10/10 a 13/10". Números com vírgula decimal.
 

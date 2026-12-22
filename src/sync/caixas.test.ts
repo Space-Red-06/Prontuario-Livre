@@ -76,4 +76,18 @@ describe('importar o que chegou na caixa do diário', () => {
     expect(cofre.listar('diario')).toHaveLength(2)
     expect(cofre.obter(conviteId, 'convite')!.dados.aparelhos).toEqual(['celular1', APARELHO_SEM_ID])
   })
+
+  it('saiu e voltou pelo mesmo link: o aceite novo tira a marca de saída, em qualquer ordem de chegada', async () => {
+    const t = Date.now()
+    const saida = { env: env('saida', t - 5000), conteudo: { tipo: 'saida', em: new Date(t - 5000).toISOString(), aparelho: 'celular1' } as ConteudoCaixa }
+    const aceite = { env: env('consentimento', t), conteudo: { tipo: 'consentimento', versao: 2, aceitoEm: new Date(t).toISOString(), modulos: [], aparelho: 'celular2' } as ConteudoCaixa }
+    for (const itens of [[saida, aceite], [aceite, saida]]) {
+      const { cofre, conviteId } = await preparar([])
+      await importarDaCaixa(cofre, conviteId, itens)
+      expect(cofre.obter(conviteId, 'convite')!.dados.saidaEm).toBeUndefined()
+      const saiuDeNovo = new Date(t + 5000).toISOString()
+      await importarDaCaixa(cofre, conviteId, [{ env: env('saida', t + 5000), conteudo: { tipo: 'saida', em: saiuDeNovo, aparelho: 'celular2' } as ConteudoCaixa }])
+      expect(cofre.obter(conviteId, 'convite')!.dados.saidaEm).toBe(saiuDeNovo)
+    }
+  })
 })

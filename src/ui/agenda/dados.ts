@@ -18,10 +18,11 @@ import {
   type DadosAgenda,
   type Ocorrencia,
 } from '../../domain/agenda'
-import { hojeLocal } from '../../domain/datas'
+import { hojeLocal, somarDias } from '../../domain/datas'
 import { numeroWhatsApp } from '../../domain/lembrete'
 import type { Paciente } from '../../domain/tipos'
 import { useCofre, useRegistros, useVersaoCofre } from '../contexto'
+import { detalheComRascunho } from '../rascunho'
 
 export interface DadosAgendaUI extends DadosAgenda {
   fichas: Map<string, Paciente>
@@ -35,6 +36,14 @@ export function useDadosAgenda(): DadosAgendaUI {
   const pacientes = useRegistros('paciente')
   const fichas = new Map(pacientes.map((p) => [p.id, p.dados]))
   return { series, agendamentos, sessoes: sessoes.map((s) => s.dados), pacientes: fichas, fichas }
+}
+
+/** Sessão da agenda com um formulário pela metade, recuperado de um bloqueio. */
+export function ocorrenciaComRascunho(cofre: Cofre, dados: DadosAgendaUI, pacienteId: string): Ocorrencia | null {
+  const [chave] = detalheComRascunho(cofre, 'ocorrencia', pacienteId)?.split('|') ?? []
+  if (!chave) return null
+  const hoje = hojeLocal()
+  return ocorrencias(dados, somarDias(hoje, -365), somarDias(hoje, 365)).find((o) => o.chave === chave) ?? null
 }
 
 export function useConfigAgenda(): ConfigAgenda {

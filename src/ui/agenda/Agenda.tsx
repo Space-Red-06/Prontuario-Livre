@@ -17,8 +17,9 @@ import { hojeLocal, somarDias } from '../../domain/datas'
 import { linkWhatsApp, montarMensagem } from '../../domain/lembrete'
 import { useCofre } from '../contexto'
 import { nomeExibido } from '../Pacientes'
+import { chaveRascunho } from '../rascunho'
 import { ConfigAgenda } from './ConfigAgenda'
-import { atualizada, salvarMudanca, useConfigAgenda, useDadosAgenda, whatsappDaPaciente, type DadosAgendaUI } from './dados'
+import { atualizada, ocorrenciaComRascunho, salvarMudanca, useConfigAgenda, useDadosAgenda, whatsappDaPaciente, type DadosAgendaUI } from './dados'
 import { ExportarIcs } from './ExportarIcs'
 import { FolhaOcorrencia } from './FolhaOcorrencia'
 import { FormAgendar } from './FormAgendar'
@@ -27,10 +28,20 @@ import './agenda.css'
 type Painel = { tipo: 'ocorrencia'; o: Ocorrencia } | { tipo: 'agendar'; data?: string } | { tipo: 'config' } | { tipo: 'exportar' } | null
 
 export function Agenda() {
+  const cofre = useCofre()
   const dados = useDadosAgenda()
   const hoje = hojeLocal()
   const [segunda, setSegunda] = useState(() => inicioDaSemana(hoje))
-  const [painel, setPainel] = useState<Painel>(null)
+  // Com um formulário pela metade, recuperado de um bloqueio, ele já abre.
+  const [painel, setPainel] = useState<Painel>(() => {
+    if (cofre.rascunho(chaveRascunho('agendar')) !== undefined) return { tipo: 'agendar' }
+    if (cofre.rascunho(chaveRascunho('lembretes')) !== undefined) return { tipo: 'config' }
+    for (const id of dados.fichas.keys()) {
+      const o = ocorrenciaComRascunho(cofre, dados, id)
+      if (o) return { tipo: 'ocorrencia', o }
+    }
+    return null
+  })
   const domingo = somarDias(segunda, 6)
   const semana = ocorrencias(dados, segunda, domingo)
   // A mesma janela do contador da navegação e do Resumo (90 dias), para os números baterem.

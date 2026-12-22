@@ -7,6 +7,8 @@ import { hojeLocal, somarDias } from '../../domain/datas'
 import { MARCADORES_LEMBRETE, montarMensagem } from '../../domain/lembrete'
 import { Campo } from '../comum'
 import { useCofre } from '../contexto'
+import { Formulario } from '../Formulario'
+import { chaveRascunho } from '../rascunho'
 import { useConfigAgenda } from './dados'
 import { Dialogo } from './Dialogo'
 
@@ -18,10 +20,10 @@ export function ConfigAgenda({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <Dialogo titulo="Lembretes e cobrança" aoFechar={aoFechar}>
-      <form
+      <Formulario
+        rascunho={chaveRascunho('lembretes')}
         className="folha"
-        onSubmit={async (e) => {
-          e.preventDefault()
+        aoEnviar={async (e) => {
           const d = new FormData(e.currentTarget)
           const config: Config = {
             tipo: 'config-agenda',
@@ -33,10 +35,11 @@ export function ConfigAgenda({ aoFechar }: { aoFechar: () => void }) {
           }
           await cofre.salvar(config, ID_CONFIG_AGENDA)
           aoFechar()
+          return true
         }}
       >
         <Campo rotulo="Mensagem do lembrete pelo WhatsApp">
-          <textarea rows={4} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
+          <textarea name="mensagem" rows={4} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
         </Campo>
         <details className="folha-previa">
           <summary>Palavras entre chaves que viram os dados da sessão</summary>
@@ -78,7 +81,7 @@ export function ConfigAgenda({ aoFechar }: { aoFechar: () => void }) {
           </button>
           <button className="botao">Salvar</button>
         </div>
-      </form>
+      </Formulario>
     </Dialogo>
   )
 }

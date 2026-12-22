@@ -17,9 +17,9 @@ import { identidadeCaixa } from '../convite/cripto'
 import { chaveIdDoDia } from '../domain/diarioPaciente'
 import type { Paciente } from '../domain/tipos'
 import { configurarRelay, sincronizar } from '../sync/sincronizar'
-import { conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
+import { encerrarConvitesDaPaciente, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
 import { VERSAO_TERMO } from '../convite/termo'
-import { Aparelho, diasParaCsv, ErroPin } from './nucleo'
+import { Aparelho, diasParaCsv, ErroPin, type ConfigDiario } from './nucleo'
 import { diaAoVirar } from './util'
 
 const externo = process.env.RELAY_EXTERNO
@@ -214,6 +214,25 @@ describe('diário da paciente de ponta a ponta', () => {
     expect(cofre.obter(await cofre.idDeterministico(chaveIdDoDia(pacienteId, '2026-12-09')), 'diario')?.dados.ansioso).toBe(2)
   })
 
+  it('refazer o envio do aceite não troca a versão do termo que a paciente leu', async () => {
+    const { cofre, convite, dados } = await cenario()
+    const nomeBanco = `pac-${n++}`
+    const relogio = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 24 * 3600_000)
+    try {
+      const antigo = new Aparelho({ nomeBanco, ...rapido })
+      await antigo.aceitar(dados, null)
+      // Diário aceito antes da versão 3: a configuração não tem a versão.
+      const { versaoTermo: _, ...config } = (await antigo.db.meta.get('config'))!.valor as ConfigDiario
+      await antigo.db.meta.put({ chave: 'config', valor: config })
+    } finally {
+      relogio.mockRestore()
+    }
+    const diario = await new Aparelho({ nomeBanco, ...rapido }).abrir()
+    expect(await diario.enviar()).toBe('enviado')
+    await receberDiarios(cofre)
+    expect(cofre.obter(convite.id, 'convite')?.dados.consentimento?.versao).toBe(2)
+  })
+
   it('a data acertada com o diário aberto também destrava o envio', async () => {
     const { cofre, pacienteId, dados } = await cenario()
     const real = Date.now()
@@ -238,6 +257,29 @@ describe('diário da paciente de ponta a ponta', () => {
     expect(await aparelho.situacao()).toBe('sem-convite')
     await receberDiarios(cofre)
     expect(cofre.obter(convite.id, 'convite')?.dados.saidaEm).toBeTruthy()
+  })
+
+  it('ao sair, o que ainda não tinha sido enviado não vai', async () => {
+    const { cofre, pacienteId, convite, dados, aparelho } = await cenario()
+    const diario = await aparelho.aceitar(dados, null)
+    await diario.enviar()
+    await diario.salvarDia({ data: '2026-12-01', deprimido: 3, nota: 'mudei de ideia' })
+    await diario.sair()
+    await receberDiarios(cofre)
+    expect(cofre.obter(convite.id, 'convite')?.dados.saidaEm).toBeTruthy()
+    expect(cofre.listar('diario').filter((d) => d.dados.pacienteId === pacienteId)).toHaveLength(0)
+  })
+
+  it('excluir a paciente encerra o convite antes: o celular dela para de enviar', async () => {
+    const { cofre, pacienteId, dados, aparelho } = await cenario()
+    const diario = await aparelho.aceitar(dados, null)
+    await diario.enviar()
+    await encerrarConvitesDaPaciente(cofre, pacienteId)
+    await diario.salvarDia({ data: '2026-12-02', deprimido: 1 })
+    expect(await diario.enviar()).toBe('encerrado')
+    // Sem resposta do servidor, quem chama precisa saber (a Ficha pergunta se exclui mesmo assim).
+    const outro = await cenario()
+    await expect(encerrarConvitesDaPaciente(outro.cofre, outro.pacienteId, () => Promise.reject(new TypeError('Failed to fetch')))).rejects.toThrow()
   })
 
   it('guarda com PIN e recusa PIN errado; o histórico volta ao abrir', async () => {

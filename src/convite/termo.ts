@@ -1,13 +1,23 @@
 // SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { PRAZO_GUARDA } from '../domain/guarda'
 import { MODULOS, type Modulo } from './tipos'
 
 /**
  * Termo de consentimento do diário, mostrado no app da paciente. A versão e a hora do aceite chegam ao
- * prontuário. Mudou o texto de forma relevante: suba a versão.
+ * prontuário. Mudou o texto de forma relevante: suba a versão e diga em MUDANCAS o que mudou.
  */
-export const VERSAO_TERMO = 2
+export const VERSAO_TERMO = 3
+
+/** O que mudou em cada versão, para quem aceitou uma anterior (LGPD, art. 8º, § 6º). */
+const MUDANCAS: Record<number, string> = {
+  3: `O que chega ao prontuário agora fica guardado por ${PRAZO_GUARDA}. O termo que você aceitou dizia pelo menos 5 anos.`,
+}
+
+export function mudancasDoTermo(versaoAceita: number): string[] {
+  return Object.entries(MUDANCAS).filter(([v]) => Number(v) > versaoAceita).map(([, texto]) => texto)
+}
 
 export interface SecaoTermo {
   titulo: string
@@ -49,7 +59,7 @@ export function textoTermo(profissional: string | undefined, modulos: Modulo[]):
       paragrafos: [
         `Só ${quem} consegue ler. Cada registro sai do seu celular cifrado, e o servidor que leva os dados até o prontuário não consegue abrir nada. Esse servidor é da Cloudflare e pode ficar fora do Brasil.`,
         'Seus registros também ficam guardados neste celular, cifrados. Se você criar um PIN, quem pegar o seu celular por pouco tempo não abre o diário. O PIN não segura alguém que fique muito tempo com o celular e saiba atacar o aparelho: por isso, use também o bloqueio de tela do celular.',
-        'O que chega ao prontuário passa a fazer parte dele e segue as regras do Conselho Federal de Psicologia, que mandam guardar o prontuário por pelo menos 5 anos, com sigilo.',
+        `O que chega ao prontuário passa a fazer parte dele e fica guardado, com sigilo, por ${PRAZO_GUARDA}.`,
       ],
     },
     {

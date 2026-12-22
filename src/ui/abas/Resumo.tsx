@@ -9,6 +9,7 @@ import type { Paciente } from '../../domain/tipos'
 import { Dia, Secao, Vazio } from '../comum'
 import { useRegistros } from '../contexto'
 import { ir } from '../rotas'
+import { TextosEsperando } from '../TextosEsperando'
 import { ComplementosResumo } from '../alertas/ComplementosResumo'
 import { ParaEstaSessao } from './ParaEstaSessao'
 
@@ -45,6 +46,7 @@ export function Resumo({ pacienteId, paciente }: { pacienteId: string; paciente:
 
   return (
     <div className="grade-resumo">
+      <TextosEsperando pacienteId={pacienteId} />
       <ParaEstaSessao pacienteId={pacienteId} />
 
       <MedicacoesEmUso pacienteId={pacienteId} />

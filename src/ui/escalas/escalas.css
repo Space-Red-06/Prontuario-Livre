@@ -443,11 +443,9 @@
     min-height: 2.75rem;
   }
 
-  .historico summary,
   .sobre-escalas summary {
     min-height: 2.75rem;
-    display: flex;
-    align-items: center;
+    padding: 0.7rem 0;
   }
 }
 
