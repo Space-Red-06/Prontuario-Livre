@@ -18,16 +18,19 @@ export interface PaginaRelay {
 
 /** Onde o relay guarda os envelopes. Cada operação precisa ser atômica por cofre. */
 export interface ArmazemRelay {
-  ler(cofreId: string, tokenHash: string, desde: number, limite: number): Promise<PaginaRelay | 'proibido' | null>
-  gravar(cofreId: string, tokenHash: string, envelopes: EnvelopeRelay[]): Promise<number | 'proibido'>
+  ler(cofreId: string, tokenHash: string, desde: number, limite: number): Promise<PaginaRelay | 'proibido' | 'aposentado' | null>
+  gravar(cofreId: string, tokenHash: string, envelopes: EnvelopeRelay[]): Promise<number | 'proibido' | 'aposentado'>
   /** Apaga o cofre inteiro. Um envio depois disso registra o cofre de novo. */
-  apagar(cofreId: string, tokenHash: string): Promise<true | 'proibido' | null>
+  apagar(cofreId: string, tokenHash: string): Promise<true | 'proibido' | 'aposentado' | null>
+  /** Apaga os envelopes e recusa este cofre daqui em diante. { cursor } = chegou algo depois de `ate`. */
+  aposentar(cofreId: string, tokenHash: string, ate: number | null): Promise<true | 'proibido' | { cursor: number }>
 }
 
 export const LIMITE_CORPO: number
 export const LIMITE_ENVELOPES_POR_ENVIO: number
 export const LIMITE_PAGINA: number
 export const SERVICO: string
+export const VERSAO_RELAY: number
 
 export class ErroHttp extends Error {
   readonly status: number

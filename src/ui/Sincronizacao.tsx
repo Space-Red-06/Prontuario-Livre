@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { BackupComOutraChave } from '../cofre/cofre'
 import { SenhaIncorreta } from '../cofre/cripto'
 import { DICA_SENHA_NOVA, problemaSenhaNova, SENHA_MINIMA } from '../cofre/senha'
 import { formatarDia, hojeLocal } from '../domain/datas'
@@ -15,6 +16,7 @@ import { useCofre } from './contexto'
 import { lerDatasBackup, registrarBackup } from './datasBackup'
 import { ir } from './rotas'
 import { useSync } from './sincronizacaoAuto'
+import { LerChaveNova, Mensagem, TirarAparelho, type ResultadoDaTroca } from './TrocaDeChave'
 
 const META_ENDERECO_APP = 'endereco-app'
 const SEGUNDOS_QR = 120
@@ -56,6 +58,9 @@ export function Sincronizacao() {
   const [qr, setQr] = useState<{ imagem: string; link: string; semServidor: boolean } | null>(null)
   const [restante, setRestante] = useState(0)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  /** Backup escolhido que foi feito com outra chave e espera a senha daquele dia. */
+  const [backupAntigo, setBackupAntigo] = useState<string | null>(null)
+  const [chaveLida, setChaveLida] = useState<ResultadoDaTroca | null>(null)
   const [apagandoServidor, setApagandoServidor] = useState<'pergunta' | 'apagando' | null>(null)
 
   useEffect(() => {
@@ -87,6 +92,19 @@ export function Sincronizacao() {
   const falhar = (onde: LugarDoAviso, e: unknown) =>
     setAviso({ onde, texto: e instanceof SenhaIncorreta ? 'Senha incorreta.' : e instanceof Error ? e.message : String(e), erro: true })
 
+  async function importar(texto: string, senha?: string) {
+    try {
+      const n = await cofre.importarBackup(texto, senha)
+      setBackupAntigo(null)
+      avisar('backup', n === 0 ? 'Nada novo no backup: este aparelho já tinha tudo.' : n === 1 ? '1 registro atualizado a partir do backup.' : `${n} registros atualizados a partir do backup.`)
+    } catch (err) {
+      if (err instanceof BackupComOutraChave) {
+        setAviso(null)
+        setBackupAntigo(texto)
+      } else falhar('backup', err)
+    }
+  }
+
   return (
     <div className="pagina-sincronizacao">
       <p className="linha-voltar">
@@ -95,6 +113,14 @@ export function Sincronizacao() {
         </button>
       </p>
       <h1>Sincronização e backup</h1>
+
+      {sync.chaveRecusada && (
+        <Secao titulo="A chave do cofre foi trocada em outro aparelho">
+          <p className="aviso-texto">Este aparelho parou de sincronizar. Para voltar, leia o QR code novo.</p>
+          <LerChaveNova aoConcluir={setChaveLida} />
+        </Secao>
+      )}
+      {!sync.chaveRecusada && <Mensagem r={chaveLida} />}
 
       <Secao titulo="Servidor de sincronização">
         <p className="txt-fraco nota">
@@ -162,7 +188,7 @@ export function Sincronizacao() {
         </details>
       </Secao>
 
-      {sync.relay && (
+      {sync.relay && !sync.chaveRecusada && (
         <Secao titulo="Apagar os dados do servidor">
           <p className="txt-fraco nota">
             Apaga a cópia cifrada deste cofre guardada em {host(sync.relay)}. Os dados continuam em todos os aparelhos.
@@ -225,7 +251,9 @@ export function Sincronizacao() {
         <p className="txt-fraco nota">
           O QR code leva a chave do cofre. Quem fotografar o QR consegue abrir os dados, por isso ele só aparece depois da senha e some em 2 minutos.
         </p>
-        {!qr ? (
+        {sync.chaveRecusada ? (
+          <p className="nota">Antes de parear outro aparelho por aqui, leia o QR code novo no começo desta página.</p>
+        ) : !qr ? (
           <form
             className="linha-form"
             onSubmit={async (e) => {
@@ -278,6 +306,8 @@ export function Sincronizacao() {
         <ResultadoDaAcao aviso={aviso} onde="parear" />
       </Secao>
 
+      <TirarAparelho />
+
       <Secao titulo="Backup em arquivo">
         <p className="txt-fraco nota">
           O arquivo sai cifrado. Para restaurar num aparelho novo, use a senha deste aparelho. Também serve para levar os dados a outro aparelho pareado sem servidor de sincronização.
@@ -314,17 +344,30 @@ export function Sincronizacao() {
               onChange={async (e) => {
                 const arquivo = e.target.files?.[0]
                 e.target.value = ''
-                if (!arquivo) return
-                try {
-                  const n = await cofre.importarBackup(await arquivo.text())
-                  avisar('backup', n === 0 ? 'Nada novo no backup: este aparelho já tinha tudo.' : n === 1 ? '1 registro atualizado a partir do backup.' : `${n} registros atualizados a partir do backup.`)
-                } catch (err) {
-                  falhar('backup', err)
-                }
+                if (arquivo) await importar(await arquivo.text())
               }}
             />
           </label>
         </div>
+        {backupAntigo !== null && (
+          <form
+            className="linha-form"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              await importar(backupAntigo, String(new FormData(e.currentTarget).get('senhaBackup') ?? ''))
+            }}
+          >
+            <Campo rotulo="Senha do backup" dica="Este arquivo foi feito com outra chave do cofre. Digite a senha do aparelho que o gerou, a que valia naquele dia.">
+              <input name="senhaBackup" type="password" autoComplete="off" required />
+            </Campo>
+            <div className="acoes">
+              <button type="button" className="botao-secundario" onClick={() => setBackupAntigo(null)}>
+                Cancelar
+              </button>
+              <button className="botao">Importar</button>
+            </div>
+          </form>
+        )}
         <ResultadoDaAcao aviso={aviso} onde="backup" />
         {persistente === false && (
           <p className="aviso-texto">O navegador ainda não garantiu armazenamento persistente para este app. Instale o app na tela inicial e mantenha backups.</p>

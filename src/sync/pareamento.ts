@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { deBase64Url, paraBase64Url } from '../cofre/base64'
+import { segredoValido } from '../cofre/cripto'
 
 /**
  * O QR code de pareamento é um link do próprio app com a chave do cofre e o endereço do relay
@@ -32,6 +33,6 @@ export function lerLinkPareamento(hashOuLink: string): DadosPareamento | null {
   } catch {
     return null
   }
-  if (chave.length !== 32) return null
+  if (!segredoValido(chave)) return null
   return { chave, relay: params.get('r') }
 }

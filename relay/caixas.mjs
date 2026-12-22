@@ -17,7 +17,7 @@ export const LIMITE_ENVIO_CAIXA = 200
 const RE_CAIXA = /^[A-Za-z0-9_-]{16,64}$/
 const RE_TOKEN = /^Bearer ([A-Za-z0-9_-]{16,128})$/
 const RE_HASH = /^[0-9a-f]{64}$/
-const ROTA_CAIXA = /^(?:\/api)?\/v1\/caixas\/([^/]+)(\/envelopes)?$/
+const ROTA_CAIXA = /^(?:\/api)?\/v1\/caixas\/([^/]+)(\/envelopes|\/leitura)?$/
 
 /** true se o caminho é de uma caixa de entrada (e não do cofre). */
 export function ehRotaCaixa(pathname) {
@@ -68,12 +68,13 @@ function inteiro(url, nome) {
 }
 
 /**
- * Trata uma requisição a /v1/caixas/... O armazém tem cinco operações, cada uma atômica por caixa:
+ * Trata uma requisição a /v1/caixas/... O armazém tem seis operações, cada uma atômica por caixa:
  * - criar(caixaId, leituraHash, escritaHash): 'proibido' ou true. A primeira chamada registra a leitura;
  *   as seguintes, com a mesma leitura, trocam o hash de escrita.
  * - gravar(caixaId, escritaHash, envelopes, limite): 'inexistente' | 'proibido' | 'cheia' | cursor.
  * - ler(caixaId, leituraHash, desde, limite): null | 'proibido' | { envelopes, cursor, maisDados }.
  * - apagarAte(caixaId, leituraHash, ate): null | 'proibido' | quantos sobraram.
+ * - trocarLeitura(caixaId, leituraHash, novaHash): null | 'proibido' | true. Tira a leitura de um aparelho perdido.
  * - encerrar(caixaId, leituraHash): null | 'proibido' | true.
  */
 export async function tratarCaixa(request, caixas, { origem = '*' } = {}) {
@@ -82,13 +83,24 @@ export async function tratarCaixa(request, caixas, { origem = '*' } = {}) {
     const url = new URL(request.url)
     const rota = ROTA_CAIXA.exec(url.pathname)
     if (!rota) throw new ErroHttp(404, 'Rota não encontrada')
-    const [, caixaId, envelopes] = rota
+    const [, caixaId, recurso] = rota
+    const envelopes = recurso === '/envelopes'
     if (!RE_CAIXA.test(caixaId)) throw new ErroHttp(400, 'Caixa inválida')
     const token = RE_TOKEN.exec(request.headers.get('authorization') ?? '')?.[1]
     if (!token) throw new ErroHttp(401, 'Token ausente')
     const tokenHash = await hashToken(token)
     const proibido = () => new ErroHttp(403, 'Token não confere com esta caixa')
     const inexistente = () => new ErroHttp(410, 'Convite encerrado ou inexistente')
+
+    if (recurso === '/leitura') {
+      if (request.method !== 'PUT') throw new ErroHttp(405, 'Método não permitido')
+      const nova = (await lerJson(request))?.leitura
+      if (typeof nova !== 'string' || !RE_HASH.test(nova)) throw new ErroHttp(400, 'Hash de leitura inválido')
+      const r = await caixas.trocarLeitura(caixaId, tokenHash, nova)
+      if (r === null) throw inexistente()
+      if (r === 'proibido') throw proibido()
+      return responder(200, { ok: true }, origem)
+    }
 
     if (!envelopes && request.method === 'PUT') {
       const escrita = (await lerJson(request))?.escrita

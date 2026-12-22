@@ -9,6 +9,7 @@ export interface ArmazemCaixas {
   gravar(caixaId: string, escritaHash: string, envelopes: EnvelopeRelay[], limite: number): Promise<number | 'inexistente' | 'proibido' | 'cheia'>
   ler(caixaId: string, leituraHash: string, desde: number, limite: number): Promise<PaginaRelay | 'proibido' | null>
   apagarAte(caixaId: string, leituraHash: string, ate: number): Promise<number | 'proibido' | null>
+  trocarLeitura(caixaId: string, leituraHash: string, novaHash: string): Promise<true | 'proibido' | null>
   encerrar(caixaId: string, leituraHash: string): Promise<true | 'proibido' | null>
 }
 

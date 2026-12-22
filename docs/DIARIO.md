@@ -61,6 +61,7 @@ Serve para o registro diário prospectivo que o TDPM pede (pelo menos dois ciclo
 | `POST /v1/caixas/{id}/envelopes` | escrita | Grava envelopes (vence o HLC maior por id). 410 se a caixa não existe. 400 se algum `hlc` tiver horário mais de 1 dia no futuro. |
 | `GET /v1/caixas/{id}/envelopes?desde=N` | leitura | Página de envelopes depois do cursor. |
 | `DELETE /v1/caixas/{id}/envelopes?ate=N` | leitura | Apaga os envelopes com sequência até N (já importados). |
+| `PUT /v1/caixas/{id}/leitura` | leitura | Troca o token de leitura (o corpo leva o hash do novo). Usado na troca da chave do cofre, para um aparelho perdido parar de ler a caixa. |
 | `DELETE /v1/caixas/{id}` | leitura | Encerra o convite: apaga a caixa. |
 
 Limites mais apertados que os do cofre, porque o token de escrita sai do aparelho da psicóloga: até 2.000 envelopes por caixa, 90 mil caracteres de `ct` por envelope e 200 envelopes por envio.

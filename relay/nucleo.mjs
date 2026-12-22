@@ -12,6 +12,8 @@ export const LIMITE_CORPO = 5 * 1024 * 1024
 export const LIMITE_ENVELOPES_POR_ENVIO = 1000
 export const LIMITE_PAGINA = 300
 export const SERVICO = 'prontuario-livre-relay'
+/** 2: aposenta cofres e troca o token de leitura das caixas (troca da chave do cofre). */
+export const VERSAO_RELAY = 2
 
 const RE_COFRE = /^[A-Za-z0-9_-]{16,64}$/
 const RE_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -21,6 +23,7 @@ const RE_TOKEN = /^Bearer ([A-Za-z0-9_-]{16,128})$/
 // Aceita as rotas com ou sem o prefixo /api: no Worker o relay mora em /api, junto do site.
 const ROTA_ENVELOPES = /^(?:\/api)?\/v1\/cofres\/([^/]+)\/envelopes$/
 const ROTA_COFRE = /^(?:\/api)?\/v1\/cofres\/([^/]+)$/
+const ROTA_APOSENTAR = /^(?:\/api)?\/v1\/cofres\/([^/]+)\/aposentar$/
 const ROTA_SAUDE = /^(?:\/api)?\/saude$/
 
 export class ErroHttp extends Error {
@@ -137,11 +140,16 @@ async function lerTexto(request) {
 /**
  * Trata uma requisição ao relay.
  *
- * O armazém tem três operações, e cada uma precisa ser atômica por cofre:
+ * O armazém tem quatro operações, e cada uma precisa ser atômica por cofre:
  * - ler(cofreId, tokenHash, desde, limite): null se o cofre não existe, 'proibido' se o token não confere,
  *   ou { envelopes, cursor, maisDados };
  * - gravar(cofreId, tokenHash, envelopes): 'proibido' ou o cursor (seq) depois da gravação.
  *   O primeiro envio a um cofre novo registra o hash do token (confiança no primeiro uso).
+ * - aposentar(cofreId, tokenHash, ate): a chave do cofre foi trocada. Apaga os envelopes e deixa a marca, para o
+ *   aparelho que ficou com a chave antiga não registrar o cofre de novo. Se chegou algo depois de `ate`, não
+ *   aposenta e devolve { cursor }, para quem trocou a chave buscar o resto antes; `ate` null aposenta sem conferir.
+ *   'proibido' se o token não confere; true se aposentou (ou já estava). Depois disso, as outras operações
+ *   respondem 'aposentado'.
  * - apagar(cofreId, tokenHash): null se o cofre não existe, 'proibido' se o token não confere, ou true
  *   depois de apagar tudo. Um envio depois disso registra o cofre de novo, como um primeiro envio.
  */
@@ -149,35 +157,53 @@ export async function tratarRequisicao(request, armazem, { origem = '*' } = {}) 
   try {
     if (request.method === 'OPTIONS') return responder(204, undefined, origem)
     const url = new URL(request.url)
-    if (ROTA_SAUDE.test(url.pathname)) return responder(200, { ok: true, servico: SERVICO, versao: 1 }, origem)
+    if (ROTA_SAUDE.test(url.pathname)) return responder(200, { ok: true, servico: SERVICO, versao: VERSAO_RELAY }, origem)
 
     const rotaEnvelopes = ROTA_ENVELOPES.exec(url.pathname)
     const rotaCofre = rotaEnvelopes ? null : ROTA_COFRE.exec(url.pathname)
-    if (!rotaEnvelopes && !rotaCofre) throw new ErroHttp(404, 'Rota não encontrada')
-    const cofreId = (rotaEnvelopes ?? rotaCofre)[1]
+    const rotaAposentar = rotaEnvelopes || rotaCofre ? null : ROTA_APOSENTAR.exec(url.pathname)
+    const rota = rotaEnvelopes ?? rotaCofre ?? rotaAposentar
+    if (!rota) throw new ErroHttp(404, 'Rota não encontrada')
+    const cofreId = rota[1]
     if (!RE_COFRE.test(cofreId)) throw new ErroHttp(400, 'Cofre inválido')
     const token = RE_TOKEN.exec(request.headers.get('authorization') ?? '')?.[1]
     if (!token) throw new ErroHttp(401, 'Token ausente')
     const tokenHash = await hashToken(token)
+    const conferir = (r) => {
+      if (r === 'proibido') throw new ErroHttp(403, 'Token não confere com este cofre')
+      if (r === 'aposentado') throw new ErroHttp(410, 'A chave deste cofre foi trocada em outro aparelho. Atualize o app e leia o QR code novo em Sincronização.')
+      return r
+    }
+
+    if (rotaAposentar) {
+      if (request.method !== 'POST') throw new ErroHttp(405, 'Método não permitido')
+      let ate
+      try {
+        ate = JSON.parse(await lerTexto(request))?.ate
+      } catch (e) {
+        throw e instanceof ErroHttp ? e : new ErroHttp(400, 'JSON inválido')
+      }
+      if (ate !== null && !(Number.isSafeInteger(ate) && ate >= 0)) throw new ErroHttp(400, 'Sequência inválida')
+      const r = conferir(await armazem.aposentar(cofreId, tokenHash, ate))
+      if (r !== true) return responder(409, { erro: 'Chegaram registros depois da última leitura', cursor: r.cursor }, origem)
+      return responder(200, { ok: true }, origem)
+    }
 
     if (rotaCofre) {
       if (request.method !== 'DELETE') throw new ErroHttp(405, 'Método não permitido')
-      const r = await armazem.apagar(cofreId, tokenHash)
-      if (r === 'proibido') throw new ErroHttp(403, 'Token não confere com este cofre')
+      const r = conferir(await armazem.apagar(cofreId, tokenHash))
       return responder(200, { ok: true, existia: r === true }, origem)
     }
 
     if (request.method === 'GET') {
       const desde = Math.max(0, Number.parseInt(url.searchParams.get('desde') ?? '0', 10) || 0)
-      const r = await armazem.ler(cofreId, tokenHash, desde, LIMITE_PAGINA)
-      if (r === 'proibido') throw new ErroHttp(403, 'Token não confere com este cofre')
+      const r = conferir(await armazem.ler(cofreId, tokenHash, desde, LIMITE_PAGINA))
       return responder(200, r ?? { envelopes: [], cursor: 0, maisDados: false }, origem)
     }
 
     if (request.method === 'POST') {
       const envelopes = lerEnvelopes(await lerTexto(request))
-      const r = await armazem.gravar(cofreId, tokenHash, envelopes)
-      if (r === 'proibido') throw new ErroHttp(403, 'Token não confere com este cofre')
+      const r = conferir(await armazem.gravar(cofreId, tokenHash, envelopes))
       return responder(200, { ok: true, cursor: r }, origem)
     }
 

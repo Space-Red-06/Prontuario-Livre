@@ -3,8 +3,9 @@
 
 import type { Cofre } from '../cofre/cofre'
 import type { Envelope } from '../cofre/cripto'
-import { ClienteRelay } from './cliente'
+import { ClienteRelay, cofreAposentado } from './cliente'
 import { ERRO_RELAY_HTTP, relayPermitido } from './enderecoRelay'
+import { concluirTrocas } from './trocaDeChave'
 
 export interface ResultadoSync {
   enviados: number
@@ -16,10 +17,49 @@ const META_CURSOR = 'sync-cursor'
 const META_RELAY = 'sync-relay'
 const META_ULTIMA = 'sync-ultima'
 const META_EPOCA = 'sync-epoca'
+const META_APOSENTADO = 'sync-aposentado'
 // Lotes pequenos deixam cada requisição leve (o plano gratuito da Cloudflare limita o tempo de CPU)
 // e longe do limite de 5 MB por envio do relay, mesmo com anotações longas.
 const LOTE_ENVIO = 100
 const LOTE_BYTES = 1_000_000
+
+/**
+ * Cursor e época valem para um cofre do relay. Depois de uma troca de chave o cofre é outro, e a marca leva
+ * o id dele: uma aba que ainda usa a chave antiga não estraga o cursor do cofre novo.
+ */
+const metaDoCofre = (cofre: Cofre, nome: string) => (cofre.chaveTrocada ? `${nome}:${cofre.identidade.cofreId}` : nome)
+
+/** Outro aparelho trocou a chave do cofre: este precisa ler o QR code novo para voltar a sincronizar. */
+export class ChaveTrocadaEmOutroAparelho extends Error {
+  constructor() {
+    super('A chave do cofre foi trocada em outro aparelho. Leia o QR code novo em Sincronização.')
+  }
+}
+
+/** Este aparelho ficou com uma chave que o relay já recusa? */
+export async function chaveRecusada(cofre: Cofre): Promise<boolean> {
+  return (await cofre.arm.lerMeta<boolean>(metaDoCofre(cofre, META_APOSENTADO))) === true
+}
+
+const emUso = new WeakMap<Cofre, Promise<unknown>>()
+
+/** Uma operação com o relay por vez em cada cofre: sincronizar no meio de uma troca de chave misturaria os dois cofres. */
+export function comRelayLivre<T>(cofre: Cofre, tarefa: () => Promise<T>): Promise<T> {
+  const p = (emUso.get(cofre) ?? Promise.resolve()).then(tarefa)
+  emUso.set(
+    cofre,
+    p.catch(() => undefined),
+  )
+  return p
+}
+
+/** De onde a leitura do relay parou, para continuar depois da troca de chave. */
+export async function posicaoNoRelay(cofre: Cofre): Promise<{ cursor: number; epoca?: string }> {
+  return {
+    cursor: (await cofre.arm.lerMeta<number>(metaDoCofre(cofre, META_CURSOR))) ?? 0,
+    epoca: (await cofre.arm.lerMeta<string>(metaDoCofre(cofre, META_EPOCA))) || undefined,
+  }
+}
 
 /** Divide os envelopes em lotes de até `maxItens` itens e cerca de `maxBytes` bytes. */
 export function dividirEmLotes<T extends Envelope>(envelopes: T[], maxItens = LOTE_ENVIO, maxBytes = LOTE_BYTES): T[][] {
@@ -61,8 +101,9 @@ export async function configurarRelay(cofre: Cofre, url: string | null): Promise
   const anterior = await cofre.arm.lerMeta<string>(META_RELAY)
   if (novo && novo !== anterior) await cofre.arm.marcarTodosPendentes()
   await cofre.arm.gravarMeta(META_RELAY, novo)
-  await cofre.arm.gravarMeta(META_CURSOR, 0)
-  await cofre.arm.gravarMeta(META_EPOCA, '')
+  await cofre.arm.gravarMeta(metaDoCofre(cofre, META_CURSOR), 0)
+  await cofre.arm.gravarMeta(metaDoCofre(cofre, META_EPOCA), '')
+  await cofre.arm.gravarMeta(metaDoCofre(cofre, META_APOSENTADO), false)
 }
 
 /**
@@ -94,17 +135,39 @@ export async function ultimaSincronizacao(cofre: Cofre): Promise<string | undefi
  * Uma rodada de sincronização: envia o que está pendente e depois recebe
  * tudo o que chegou ao relay desde o último cursor visto.
  */
-export async function sincronizar(cofre: Cofre, cliente?: ClienteRelay): Promise<ResultadoSync> {
-  if (!cliente) {
-    const url = await relayConfigurado(cofre)
-    if (!url) throw new Error('Nenhum relay configurado.')
-    cliente = new ClienteRelay(url, cofre.identidade)
+export function sincronizar(cofre: Cofre, cliente?: ClienteRelay): Promise<ResultadoSync> {
+  return comRelayLivre(cofre, async () => {
+    if (!cliente) {
+      const url = await relayConfigurado(cofre)
+      if (!url) throw new Error('Nenhum relay configurado.')
+      if (await chaveRecusada(cofre)) throw new ChaveTrocadaEmOutroAparelho()
+      cliente = new ClienteRelay(url, cofre.identidade)
+    }
+    const r = await umaRodada(cofre, cliente)
+    // Os dados já foram: uma troca de chave que não terminou no servidor tenta de novo na próxima.
+    return (await concluirTrocas(cofre).catch(() => false)) ? umaRodada(cofre, cliente, r) : r
+  })
+}
+
+/** Envia e recebe uma vez. Quem chama já está com o relay livre (comRelayLivre). */
+export async function umaRodada(cofre: Cofre, cliente: ClienteRelay, antes?: ResultadoSync): Promise<ResultadoSync> {
+  try {
+    const r = await enviarEReceber(cofre, cliente)
+    return antes ? { enviados: antes.enviados + r.enviados, recebidos: antes.recebidos + r.recebidos, cursor: r.cursor } : r
+  } catch (e) {
+    if (!cofreAposentado(e)) throw e
+    await cofre.arm.gravarMeta(metaDoCofre(cofre, META_APOSENTADO), true)
+    throw new ChaveTrocadaEmOutroAparelho()
   }
+}
+
+async function enviarEReceber(cofre: Cofre, cliente: ClienteRelay): Promise<ResultadoSync> {
 
   let enviados = await enviarPendentes(cofre, cliente)
 
-  let cursor = (await cofre.arm.lerMeta<number>(META_CURSOR)) ?? 0
-  const epocaVista = (await cofre.arm.lerMeta<string>(META_EPOCA)) || undefined
+  const posicao = await posicaoNoRelay(cofre)
+  let cursor = posicao.cursor
+  const epocaVista = posicao.epoca
   let epoca = epocaVista
   let recebidos = 0
   for (;;) {
@@ -127,8 +190,8 @@ export async function sincronizar(cofre: Cofre, cliente?: ClienteRelay): Promise
   // disco antes da época: se o envio parar no meio, a próxima rodada continua dele.
   const recomecou = epocaVista !== undefined && epoca !== epocaVista
   if (recomecou) await cofre.arm.marcarTodosPendentes()
-  await cofre.arm.gravarMeta(META_CURSOR, cursor)
-  if (epoca) await cofre.arm.gravarMeta(META_EPOCA, epoca)
+  await cofre.arm.gravarMeta(metaDoCofre(cofre, META_CURSOR), cursor)
+  if (epoca) await cofre.arm.gravarMeta(metaDoCofre(cofre, META_EPOCA), epoca)
   if (recomecou) enviados += await enviarPendentes(cofre, cliente)
   await cofre.arm.gravarMeta(META_ULTIMA, new Date().toISOString())
   return { enviados, recebidos, cursor }

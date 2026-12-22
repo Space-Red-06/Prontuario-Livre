@@ -4,7 +4,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { Cofre } from '../cofre/cofre'
 import { configurarRelayAutomatico } from '../sync/descoberta'
-import { relayConfigurado, sincronizar, ultimaSincronizacao, type ResultadoSync } from '../sync/sincronizar'
+import { chaveRecusada as lerChaveRecusada, relayConfigurado, sincronizar, ultimaSincronizacao, type ResultadoSync } from '../sync/sincronizar'
+import { trocaIncompleta } from '../sync/trocaDeChave'
 
 export interface EstadoSync {
   relay: string | undefined
@@ -12,6 +13,10 @@ export interface EstadoSync {
   ultima: string | undefined
   erro: string | null
   ultimoResultado: ResultadoSync | null
+  /** Outro aparelho trocou a chave do cofre: este precisa ler o QR code novo. */
+  chaveRecusada: boolean
+  /** A chave foi trocada aqui e falta o servidor confirmar. */
+  trocaPendente: boolean
   sincronizarAgora: () => Promise<void>
   recarregar: () => Promise<void>
 }
@@ -37,11 +42,17 @@ export function useSincronizacaoAuto(cofre: Cofre): EstadoSync {
   const [ultima, setUltima] = useState<string | undefined>()
   const [erro, setErro] = useState<string | null>(null)
   const [ultimoResultado, setUltimoResultado] = useState<ResultadoSync | null>(null)
+  const [chaveRecusada, setChaveRecusada] = useState(false)
+  const [trocaPendente, setTrocaPendente] = useState(false)
   const emAndamento = useRef(false)
 
   const recarregar = useCallback(async () => {
     setRelay(await relayConfigurado(cofre))
     setUltima(await ultimaSincronizacao(cofre))
+    const recusada = await lerChaveRecusada(cofre)
+    setChaveRecusada(recusada)
+    setTrocaPendente(await trocaIncompleta(cofre))
+    if (!recusada) setErro(null)
   }, [cofre])
 
   const sincronizarAgora = useCallback(async () => {
@@ -56,6 +67,8 @@ export function useSincronizacaoAuto(cofre: Cofre): EstadoSync {
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e))
     } finally {
+      setChaveRecusada(await lerChaveRecusada(cofre))
+      setTrocaPendente(await trocaIncompleta(cofre))
       emAndamento.current = false
       setRodando(false)
     }
@@ -86,5 +99,5 @@ export function useSincronizacaoAuto(cofre: Cofre): EstadoSync {
     }
   }, [cofre, recarregar, sincronizarAgora])
 
-  return { relay, rodando, ultima, erro, ultimoResultado, sincronizarAgora, recarregar }
+  return { relay, rodando, ultima, erro, ultimoResultado, chaveRecusada, trocaPendente, sincronizarAgora, recarregar }
 }

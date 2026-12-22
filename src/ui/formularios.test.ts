@@ -219,7 +219,9 @@ describe('texto não salvo em qualquer formulário', () => {
       'src/ui/Formulario.tsx': 1,
       // Antes de abrir o cofre, ou só senha e endereço.
       'src/ui/Entrada.tsx': 5,
-      'src/ui/Sincronizacao.tsx': 3,
+      'src/ui/Sincronizacao.tsx': 4,
+      // Senha e link de pareamento: o link leva a chave do cofre, e não vai para rascunho.
+      'src/ui/TrocaDeChave.tsx': 2,
       'src/ui/importar/Importar.tsx': 1,
       // Período do recibo: não grava nada.
       'src/ui/financeiro/AbaPagamentos.tsx': 1,
@@ -328,6 +330,37 @@ describe('fim do rascunho', () => {
     await clicar('← Pacientes')
     expect(perguntas).toHaveLength(1)
     await ate(() => $('.cartao-paciente'))
+  })
+
+  it('o indicador de sincronização leva sem perguntar, e o texto espera na sessão', async () => {
+    await ir(`/paciente/${p}/sessoes?nova=1`)
+    await escrever(campo(await form(`sessao|${p}|nova`), 'resumo'), 'no meio da frase')
+    await act(async () => $<HTMLButtonElement>('.indicador-sync')!.click())
+    await ate(() => window.location.hash === '#/sincronizacao' && $('.pagina-sincronizacao'))
+    expect(perguntas).toEqual([])
+    await pausa(30)
+    expect(await noDisco((c) => c.chavesDeRascunho())).toEqual([`sessao|${p}|nova`])
+    await ir('/')
+    expect($('.cartao-paciente')?.textContent).toContain('Texto não salvo')
+    await ir(`/paciente/${p}/sessoes`)
+    const f = await form(`sessao|${p}|nova`)
+    await ate(() => campo(f, 'resumo').value === 'no meio da frase')
+    // As outras saídas perguntam, e a pergunta diz que o texto é apagado.
+    await clicar('← Pacientes')
+    expect(perguntas).toEqual([expect.stringContaining('ele é apagado')])
+    await ate(() => $('.cartao-paciente'))
+    expect(await noDisco((c) => c.chavesDeRascunho())).toEqual([])
+  })
+
+  it('Bloquear com texto pela metade não pergunta: ele volta depois da senha', async () => {
+    await ir(`/paciente/${p}/ficha`)
+    await escrever(campo(await form(`ficha|${p}|`), 'demanda'), 'pela metade')
+    await clicar('Bloquear')
+    await ate(() => $('input[type=password]'))
+    expect(perguntas).toEqual([])
+    await entrar()
+    const f = await form(`ficha|${p}|`)
+    await ate(() => campo(f, 'demanda').value === 'pela metade')
   })
 
   it('formulário recusado continua sem salvar', async () => {

@@ -36,7 +36,7 @@ Precisa de um servidor sempre ligado (uma VPS, por exemplo), um domínio apontan
 
 3. Abra `https://prontuario-livre.seudominio.com.br`, crie o cofre e confira em **Sincronização** que ela ligou sozinha.
 
-**Para atualizar:** `git pull && npm ci && npm run build`, depois `docker build` e `docker run` de novo (os dados ficam no volume `prontuario-livre-dados`).
+**Para atualizar:** `git pull && npm ci && npm run build`, depois `docker build` e `docker run` de novo (os dados ficam no volume `prontuario-livre-dados`). Atualize o relay junto com o app: um relay antigo não sabe trocar a chave do cofre, e o app avisa.
 
 **Recomendado:** ponha um limite de requisições por IP no Caddy ou no firewall. O relay não tem limite próprio.
 

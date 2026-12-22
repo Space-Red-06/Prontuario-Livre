@@ -106,7 +106,7 @@ Use `min-width` (mobile first). O topo alinha com o mesmo contêiner do conteúd
 - **Um `h1` por tela:** "Pacientes" na lista e o nome da paciente no detalhe. A marca do topo não é `h1`.
 - Regiões que rolam: `tabindex="0"`, `role="region"` e `aria-label`.
 - Abas que trocam a rota: `aria-current="page"`, ou o padrão completo tablist/tab/tabpanel com as setas do teclado.
-- Estado da sincronização com texto ou `aria-label`, nunca só com a cor do ponto.
+- Estado da sincronização com texto ou `aria-label`, nunca só com a cor do ponto. O que pede ação ("QR novo", "Erro") fica escrito em qualquer largura.
 
 ## 5.1 Aparência e acessibilidade
 
@@ -136,6 +136,7 @@ Tela **Aparência e acessibilidade** (rodapé, rota `/aparencia`, `src/ui/prefer
 - **Chips de visão de gráfico:** rótulos curtos; abaixo de 400 px, uma linha com rolagem (seção 4.1).
 - **Aviso discreto** (`.aviso-discreto`, `.aviso-atualizacao`): uma linha em cinza com borda fina, sem cor de alerta, para lembrete de backup e versão nova do app. Nunca bloqueia a tela; sempre tem uma saída ("Lembrar daqui a 30 dias"). Também marca o texto recuperado de um bloqueio (`AvisoRascunho`), no topo do formulário; a tela rola até ele.
 - **Formulário:** todo `<form>` do prontuário é um `Formulario` (`src/ui/Formulario.tsx`), com a chave do rascunho e `name` em cada campo: o que não foi salvo volta depois do bloqueio ou do fechamento do app. Formulário que abre com um botão já abre se houver rascunho. Na lista, a paciente leva o selo "Texto não salvo", e o Resumo dá o atalho. Senha nunca entra no rascunho.
+- **Sair com texto não salvo:** a pergunta diz que o texto é apagado (`irComAviso`). Desvio que o próprio app chama no meio da escrita, como o indicador de sincronização, vai sem perguntar e guarda o texto (`irGuardando`). Bloquear também guarda.
 - **Avisos sobre os dados:** curtos, em `.nota txt-fraco`, perto da ação de risco (QR de pareamento, convite do diário, exportações sem cifra, criação da senha). A lista completa fica em Sobre → Seus dados.
 - **Datas:** dd/mm dentro do ano corrente e dd/mm/aaaa fora dele. Intervalos como "10/10 a 13/10". Números com vírgula decimal.
 
