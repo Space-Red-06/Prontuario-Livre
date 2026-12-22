@@ -120,9 +120,9 @@ export function useRascunho<T>(chave: ChaveRascunho) {
       if (cofre.fechado) gravar()
       if (abertos.get(chave) === este) abertos.delete(chave)
       if (cofre.fechado) return
-      // Um instante depois: o StrictMode desmonta e monta na mesma hora, e o mesmo formulário pode ter sido refeito.
+      // Um instante depois: o mesmo formulário pode ter sido refeito, e o app pode ter trancado nesse meio tempo.
       setTimeout(() => {
-        if (!abertos.has(chave)) descartar()
+        if (!abertos.has(chave) && !cofre.fechado) descartar()
       }, 0)
     }
   }, [cofre, chave, gravar, descartar])

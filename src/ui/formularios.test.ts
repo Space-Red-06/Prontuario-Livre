@@ -298,6 +298,21 @@ describe('fim do rascunho', () => {
     expect(perguntas).toEqual([])
   })
 
+  it('trancar no instante em que o formulário abre não apaga o que foi escrito', async () => {
+    // Tudo antes de qualquer setTimeout rodar.
+    act(() => botao('Adicionar paciente')!.click())
+    const nome = campo($<HTMLFormElement>('form[data-rascunho="cadastro||"]')!, 'nome')
+    act(() => {
+      nome.value = 'Bia'
+      nome.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    adiantado += 11 * 60_000
+    act(() => void document.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+    await entrar()
+    const f = await form('cadastro||')
+    await ate(() => campo(f, 'nome').value === 'Bia')
+  })
+
   it('sair com qualquer campo mudado pergunta, mesmo sem texto', async () => {
     await ir(`/paciente/${p}/ciclo?registrar=dia`)
     const f = await form(`dia|${p}|${hoje}`)
