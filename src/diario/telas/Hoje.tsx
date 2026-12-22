@@ -51,7 +51,9 @@ export function Hoje({ diario, diaInicial }: { diario: Diario; diaInicial?: stri
   // Um toque marca os 9 como Nada: assim os dias sem sintomas também entram na comparação pré × pós-menstrual.
   const semSintomas = SINTOMAS_CICLO.every((x) => r.sintomas?.[x.id] === 0)
 
-  useEffect(() => setAlvo(document.getElementById('barra-salvar')), [])
+  useEffect(() => {
+    setAlvo(document.getElementById('barra-salvar'))
+  }, [])
   // O app pode ficar aberto de um dia para o outro (celular em segundo plano): sem isso, o que a
   // paciente preenche de manhã iria para a data de ontem.
   useEffect(() => {

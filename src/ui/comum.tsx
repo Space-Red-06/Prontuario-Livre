@@ -25,7 +25,9 @@ export function Vazio({ children }: { children: ReactNode }) {
  * `solto`: fora de um `Formulario`, é o aviso que marca a tela como não salva (ui/textoNaoSalvo.ts).
  */
 export function AvisoRascunho({ solto = true }: { solto?: boolean }) {
-  useEffect(() => depoisDeDesenhar(irAoRecuperado), [])
+  useEffect(() => {
+    return depoisDeDesenhar(irAoRecuperado)
+  }, [])
   return (
     <p className="aviso-discreto na-vista" role="status" tabIndex={-1} data-nao-salvo={solto || undefined} data-recuperado>
       Recuperado do que você tinha escrito quando o app bloqueou ou fechou. Ainda não foi salvo.
@@ -36,7 +38,9 @@ export function AvisoRascunho({ solto = true }: { solto?: boolean }) {
 /** Resultado de uma ação, junto do botão que a pediu. Aparece na vista, mesmo que a página encolha. `vez` muda a cada resultado. */
 export function Resultado({ texto, erro = false, vez }: { texto: string; erro?: boolean; vez?: unknown }) {
   const ref = useRef<HTMLParagraphElement>(null)
-  useEffect(() => depoisDeDesenhar(() => ref.current && mostrar(ref.current)), [texto, vez])
+  useEffect(() => {
+    return depoisDeDesenhar(() => ref.current && mostrar(ref.current))
+  }, [texto, vez])
   return (
     <p ref={ref} className={`${erro ? 'erro' : 'ok-texto'} resultado na-vista`} role={erro ? 'alert' : 'status'}>
       {texto}

@@ -10,9 +10,10 @@ import { MODULOS, ROTULO_SANGRAMENTO, SINTOMAS_CICLO, type Modulo } from '../con
 import { diferencaDias, formatarDia, hojeLocal } from '../domain/datas'
 import { preenchidoDepois, situacaoAparelhos } from '../domain/diarioPaciente'
 import type { Convite, Paciente, RegistroDiario } from '../domain/tipos'
-import { AVISO_RELOGIO, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
+import { acompanhamentoAcabou, AVISO_RELOGIO, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
 import { enderecoPublicoPadrao } from '../sync/descoberta'
 import { useCofre, useRegistros, useVersaoCofre } from './contexto'
+import { DIARIO_AINDA_ABERTO } from './Encerramento'
 import { Formulario } from './Formulario'
 import { chaveRascunho } from './rascunho'
 import { ir } from './rotas'
@@ -60,11 +61,14 @@ export function DiarioPaciente({ pacienteId, paciente }: { pacienteId: string; p
     if (conviteId) void receberDiarios(cofre).catch(() => undefined)
   }, [cofre, conviteId])
 
-  if (convite) return <FaixaComConvite key={convite.id} item={convite} dias={dias} />
+  const acabou = acompanhamentoAcabou(paciente)
+  if (convite) return <FaixaComConvite key={convite.id} item={convite} dias={dias} acabou={acabou} />
 
-  const estado =
-    anterior?.dados.status === 'encerrado'
-      ? `sem convite ativo. O último foi encerrado em ${formatarDia((anterior.dados.encerradoEm ?? anterior.dados.criadoEm).slice(0, 10))}.`
+  const ultimo = anterior?.dados.status === 'encerrado' && `O último foi encerrado em ${formatarDia((anterior.dados.encerradoEm ?? anterior.dados.criadoEm).slice(0, 10))}.`
+  const estado = acabou
+    ? `sem convite ativo. ${ultimo ? `${ultimo} ` : ''}Para convidar, reabra o acompanhamento na Ficha.`
+    : ultimo
+      ? `sem convite ativo. ${ultimo}`
       : 'sem convite. A pessoa registra humor e sono no próprio celular, e os registros chegam aqui cifrados.'
   return (
     <section className="faixa-diario" aria-labelledby="titulo-diario">
@@ -72,35 +76,37 @@ export function DiarioPaciente({ pacienteId, paciente }: { pacienteId: string; p
         <p className="faixa-diario-estado">
           <strong id="titulo-diario">Diário da paciente:</strong> {estado}
         </p>
-        {!formAberto && (
+        {!formAberto && !acabou && (
           <button type="button" className="botao-secundario" onClick={() => setFormAberto(true)}>
             Convidar
           </button>
         )}
       </div>
-      {formAberto && <NovoConvite pacienteId={pacienteId} paciente={paciente} relay={sync.relay} aoCancelar={() => setFormAberto(false)} />}
-      {!formAberto && dias.length > 0 && <UltimosDias dias={dias} />}
+      {formAberto && !acabou && <NovoConvite pacienteId={pacienteId} paciente={paciente} relay={sync.relay} aoCancelar={() => setFormAberto(false)} />}
+      {(!formAberto || acabou) && dias.length > 0 && <UltimosDias dias={dias} />}
     </section>
   )
 }
 
 /** Faixa com convite ativo. Montada por convite: antes do aceite o painel abre com o QR e fica aberto até a profissional fechar. */
-function FaixaComConvite({ item, dias }: { item: Item<Convite>; dias: RegistroDiario[] }) {
+function FaixaComConvite({ item, dias, acabou }: { item: Item<Convite>; dias: RegistroDiario[]; acabou: boolean }) {
   const c = item.dados
-  const [aberto, setAberto] = useState(() => !c.consentimento)
+  const [aberto, setAberto] = useState(() => !c.consentimento && !acabou)
   const hoje = hojeLocal()
   const ultimos30 = dias.filter((d) => diferencaDias(hoje, d.data) < 30).length
   const ultimoEnvio = dias.map((d) => d.origem!.preenchidoEm).sort().at(-1)
   const aparelhos = situacaoAparelhos(c.aparelhos)
-  const estado = c.saidaEm
-    ? `a pessoa saiu do diário em ${dataHora(c.saidaEm)}. Nada mais chega por este convite.`
-    : !c.consentimento
-      ? `convite gerado em ${formatarDia(c.criadoEm.slice(0, 10))}, ainda não aberto.`
-      : [
-          `ativo desde ${formatarDia(c.criadoEm.slice(0, 10)).slice(0, 5)}`,
-          `${ultimos30} ${ultimos30 === 1 ? 'dia' : 'dias'} nos últimos 30`,
-          ultimoEnvio ? `último registro ${quandoCurto(ultimoEnvio)}` : 'nenhum dia registrado ainda',
-        ].join(' · ')
+  const estado = acabou
+    ? DIARIO_AINDA_ABERTO
+    : c.saidaEm
+      ? `a pessoa saiu do diário em ${dataHora(c.saidaEm)}. Nada mais chega por este convite.`
+      : !c.consentimento
+        ? `convite gerado em ${formatarDia(c.criadoEm.slice(0, 10))}, ainda não aberto.`
+        : [
+            `ativo desde ${formatarDia(c.criadoEm.slice(0, 10)).slice(0, 5)}`,
+            `${ultimos30} ${ultimos30 === 1 ? 'dia' : 'dias'} nos últimos 30`,
+            ultimoEnvio ? `último registro ${quandoCurto(ultimoEnvio)}` : 'nenhum dia registrado ainda',
+          ].join(' · ')
 
   return (
     <section className="faixa-diario" aria-labelledby="titulo-diario">
@@ -119,7 +125,7 @@ function FaixaComConvite({ item, dias }: { item: Item<Convite>; dias: RegistroDi
       </div>
       {aberto && (
         <div id="painel-diario" className="painel-diario">
-          <ConviteAtivo item={item} />
+          <ConviteAtivo item={item} acabou={acabou} />
           {dias.length > 0 && <UltimosDias dias={dias} />}
         </div>
       )}
@@ -250,7 +256,7 @@ function NovoConvite({ pacienteId, paciente, relay, aoCancelar }: { pacienteId: 
   )
 }
 
-function ConviteAtivo({ item }: { item: Item<Convite> }) {
+function ConviteAtivo({ item, acabou }: { item: Item<Convite>; acabou: boolean }) {
   const cofre = useCofre()
   const c = item.dados
   const [qr, setQr] = useState<string | null>(null)
@@ -261,7 +267,8 @@ function ConviteAtivo({ item }: { item: Item<Convite> }) {
   const [mensagem, setMensagem] = useState<string | null>(null)
   const link = linkDoConvite(c)
   // Depois do aceite, o QR e o link ficam escondidos: quem vê a tela (ou uma captura dela) poderia escrever no diário.
-  const mostrar = !c.consentimento || qrPedido
+  // Com o acompanhamento encerrado não há mais a quem mandar.
+  const mostrar = !acabou && (!c.consentimento || qrPedido)
   const aparelhos = situacaoAparelhos(c.aparelhos)
 
   useEffect(() => {
@@ -343,7 +350,7 @@ function ConviteAtivo({ item }: { item: Item<Convite> }) {
       )}
 
       <div className="acoes acoes-inicio">
-        {c.consentimento && (
+        {c.consentimento && !acabou && (
           <button
             type="button"
             className="botao-secundario"
@@ -355,31 +362,33 @@ function ConviteAtivo({ item }: { item: Item<Convite> }) {
             {qrPedido ? 'Esconder QR e link' : 'Mostrar QR de novo'}
           </button>
         )}
-        <button
-          type="button"
-          className="botao-secundario"
-          disabled={buscando}
-          onClick={async () => {
-            setBuscando(true)
-            setMensagem(null)
-            try {
-              const r = await receberDiarios(cofre)
-              const resumo = r.recebidos ? `${r.recebidos} ${r.recebidos === 1 ? 'dia novo ou alterado' : 'dias novos ou alterados'}.` : 'Nada novo.'
-              setMensagem(r.relogioAtrasado.length ? `${resumo} ${AVISO_RELOGIO}` : resumo)
-            } catch (x) {
-              setMensagem(`Não deu para buscar agora: ${x instanceof Error ? x.message : String(x)}`)
-            } finally {
-              setBuscando(false)
-            }
-          }}
-        >
-          {buscando ? 'Buscando…' : 'Buscar registros agora'}
-        </button>
+        {!acabou && (
+          <button
+            type="button"
+            className="botao-secundario"
+            disabled={buscando}
+            onClick={async () => {
+              setBuscando(true)
+              setMensagem(null)
+              try {
+                const r = await receberDiarios(cofre)
+                const resumo = r.recebidos ? `${r.recebidos} ${r.recebidos === 1 ? 'dia novo ou alterado' : 'dias novos ou alterados'}.` : 'Nada novo.'
+                setMensagem(r.relogioAtrasado.length ? `${resumo} ${AVISO_RELOGIO}` : resumo)
+              } catch (x) {
+                setMensagem(`Não deu para buscar agora: ${x instanceof Error ? x.message : String(x)}`)
+              } finally {
+                setBuscando(false)
+              }
+            }}
+          >
+            {buscando ? 'Buscando…' : 'Buscar registros agora'}
+          </button>
+        )}
         <button
           type="button"
           className="botao-secundario texto-perigo espaco-perigo"
           onClick={async () => {
-            if (!confirm('Encerrar o convite? O diário no celular para de enviar. Os dias já recebidos continuam no prontuário.')) return
+            if (!acabou && !confirm('Encerrar o convite? O diário no celular para de enviar. Os dias já recebidos continuam no prontuário.')) return
             try {
               await encerrarConvite(cofre, item)
             } catch (x) {
@@ -387,7 +396,7 @@ function ConviteAtivo({ item }: { item: Item<Convite> }) {
             }
           }}
         >
-          Encerrar convite
+          {acabou ? 'Tentar encerrar agora' : 'Encerrar convite'}
         </button>
       </div>
       {mensagem && (

@@ -70,4 +70,47 @@ describe('montarRelatorio', () => {
     const doc = montarRelatorio({ ...dados, diario: [...daPaciente, daSessao] }, { finalidade: 'psiquiatra', partes: ['sinais'], destinatario: '', motivo: '', analise: '' }, '2026-03-10')
     expect(documentoEmTexto(doc)).toContain('hipomaníaco')
   })
+
+  describe('cópia para a paciente', () => {
+    const dia: RegistroDiario = { tipo: 'diario', pacienteId: 'p', data: '2026-02-10', deprimido: 2, horasSono: 6.5, deitar: '23:00', levantar: '05:30', sintomas: { cansaco: 3 }, nota: 'dia longo', fonte: 'paciente' }
+    const completos: DadosRelatorio = {
+      ...dados,
+      paciente: { ...paciente, contato: '(62) 90000-0000', status: 'encerrada', encerramento: { data: '2026-03-05', motivo: 'Alta' } },
+      diario: [dia, { tipo: 'diario', pacienteId: 'p', data: '2026-02-10', deprimido: 2, nota: 'contou na sessão', fonte: 'retrospectivo' }],
+      menstruacoes: [{ tipo: 'menstruacao', pacienteId: 'p', inicio: '2026-02-03', fim: '2026-02-07', fonte: 'sessao' }],
+      escalas: [{ tipo: 'escala', pacienteId: 'p', escala: 'gad7', data: '2026-02-01', respostas: [3, 2, 2, 1, 1, 1, 0], dificuldade: 2, modo: 'sessao' }],
+      documentos: [
+        { tipo: 'documento', pacienteId: 'p', data: '2026-02-20', titulo: 'Declaração', finalidade: 'Trabalho', destinatario: 'RH', texto: 'DECLARO que compareceu.', modelo: 'declaracao' },
+        { tipo: 'documento', pacienteId: 'p', data: '2026-02-21', titulo: 'Cópia do prontuário psicológico', finalidade: 'Cópia para a paciente', destinatario: 'Ana Teste', texto: 'TEXTO DA CÓPIA ANTERIOR', modelo: 'relatorio' },
+      ],
+    }
+    const copia = (extra = {}) =>
+      documentoEmTexto(montarRelatorio(completos, { finalidade: 'paciente', partes: PARTES_POR_FINALIDADE.paciente, destinatario: '', motivo: '', analise: '', ...extra }, '2026-03-10'))
+
+    it('leva escalas com as respostas, o diário dia a dia, os documentos e o encerramento', () => {
+      const texto = copia()
+      expect(texto).toContain('01/02/2026: 10 de 21 (moderada). Respostas: 3, 2, 2, 1, 1, 1, 0. Dificuldade no dia a dia: muita dificuldade')
+      expect(texto).toContain('10/02/2026, pela paciente: tristeza: médio; sono: 6,5 h (23:00 às 05:30); sintomas: cansaço (forte); nota: dia longo')
+      expect(texto).toContain('10/02/2026, na sessão: humor deprimido: moderado; nota: contou na sessão')
+      expect(texto).toContain('03/02/2026 a 07/02/2026')
+      expect(texto).toContain('DECLARO que compareceu.')
+      expect(texto).toContain('Motivo: Alta')
+      expect(texto).toContain('(62) 90000-0000')
+      expect(texto).not.toMatch(/R\$|200,00|52998224725|pix/i)
+    })
+
+    it('não põe uma cópia dentro da outra', () => {
+      const texto = copia()
+      expect(texto).toContain('21/02/2026 · Cópia do prontuário psicológico')
+      expect(texto).not.toContain('TEXTO DA CÓPIA ANTERIOR')
+    })
+
+    it('o período vale para tudo, e os documentos não vão para terceiros', () => {
+      const texto = copia({ desde: '2026-02-15' })
+      expect(texto).not.toContain('10/02/2026')
+      expect(texto).not.toContain('GAD-7')
+      expect(texto).toContain('DECLARO que compareceu.')
+      expect(copia({ finalidade: 'psiquiatra' })).not.toContain('DECLARO que compareceu.')
+    })
+  })
 })

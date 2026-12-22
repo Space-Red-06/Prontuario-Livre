@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { estadoAtual, ROTULO_FASE } from './ciclo'
+import { secaoDiario, secaoDocumentos, secaoEscalas, TITULO_COPIA } from './copiaCompleta'
 import { diferencaDias, formatarDia, type DiaISO } from './datas'
 import { unificarDiario } from './diarioPaciente'
 import { detectarSinais, ROTULO_SINAL } from './humor'
 import { analisarPreMenstrual, ROTULO_DIMENSAO } from './premenstrual'
-import { ROTULO_SITUACAO, type Alergia, type Alerta, type Medicacao, type Menstruacao, type NivelRisco, type Paciente, type Profissional, type RegistroDiario, type Sessao } from './tipos'
+import { ROTULO_SITUACAO, type Alergia, type Alerta, type AplicacaoEscala, type DocumentoEmitido, type Medicacao, type Menstruacao, type NivelRisco, type Paciente, type Profissional, type RegistroDiario, type Sessao } from './tipos'
 
 /**
  * Monta o relatório de encaminhamento a partir do prontuário, na estrutura do relatório psicológico da
@@ -29,7 +30,7 @@ export const DESCRICAO_FINALIDADE: Record<Finalidade, string> = {
   psiquiatra: 'Avaliação ou ajuste de medicação. Leva medicações, alergias e os padrões de humor, sono e ciclo.',
   profissional: 'Trabalho conjunto (ginecologia, nutrição, terapia ocupacional…). Leva só o necessário para o objetivo.',
   psicologo: 'Continuidade do acompanhamento com outro psicólogo. Pode levar a evolução das sessões.',
-  paciente: 'Acesso da paciente ao próprio prontuário (Res. CFP 01/2009, art. 5º, II).',
+  paciente: 'Prontuário inteiro, como a paciente tem direito (Res. CFP 01/2009, art. 5º, II).',
   outro: 'Escolha à mão o que incluir.',
 }
 
@@ -46,6 +47,10 @@ export type Parte =
   | 'ciclo'
   | 'sessoes'
   | 'evolucao'
+  | 'escalas'
+  | 'diario'
+  | 'documentos'
+  | 'encerramento'
 
 export const ROTULO_PARTE: Record<Parte, string> = {
   identificacao: 'Identificação (nome, nascimento, pronomes)',
@@ -60,21 +65,28 @@ export const ROTULO_PARTE: Record<Parte, string> = {
   ciclo: 'Ciclo menstrual e padrão pré-menstrual',
   sessoes: 'Lista de sessões (datas)',
   evolucao: 'Evolução completa das sessões',
+  escalas: 'Escalas (PHQ-9 e GAD-7) com as respostas',
+  diario: 'Registros diários e menstruações, dia a dia',
+  documentos: 'Documentos emitidos, com o texto',
+  encerramento: 'Encerramento do acompanhamento',
 }
 
 export const PARTES_POR_FINALIDADE: Record<Finalidade, Parte[]> = {
   psiquiatra: ['identificacao', 'demanda', 'procedimento', 'medicacoes', 'historicoMedicacoes', 'alergias', 'risco', 'sinais', 'ciclo'],
   profissional: ['identificacao', 'demanda', 'procedimento'],
   psicologo: ['identificacao', 'demanda', 'procedimento', 'medicacoes', 'historicoMedicacoes', 'alergias', 'observacoes', 'risco', 'sinais', 'ciclo', 'sessoes', 'evolucao'],
-  paciente: ['identificacao', 'demanda', 'procedimento', 'medicacoes', 'historicoMedicacoes', 'alergias', 'observacoes', 'risco', 'sinais', 'ciclo', 'sessoes', 'evolucao'],
+  paciente: ['identificacao', 'demanda', 'procedimento', 'medicacoes', 'historicoMedicacoes', 'alergias', 'observacoes', 'risco', 'sinais', 'ciclo', 'sessoes', 'evolucao', 'escalas', 'diario', 'documentos', 'encerramento'],
   outro: ['identificacao', 'demanda', 'procedimento'],
 }
+
+/** Partes que só cabem na cópia da própria paciente: para terceiros, o documento leva só o necessário. */
+export const PARTES_SO_DA_PACIENTE: Parte[] = ['documentos']
 
 export const TITULO_FINALIDADE: Record<Finalidade, string> = {
   psiquiatra: 'Relatório psicológico para encaminhamento',
   profissional: 'Relatório psicológico para encaminhamento',
   psicologo: 'Relatório psicológico para continuidade do acompanhamento',
-  paciente: 'Cópia do prontuário psicológico',
+  paciente: TITULO_COPIA,
   outro: 'Relatório psicológico',
 }
 
@@ -98,6 +110,8 @@ export interface DadosRelatorio {
   sessoes: Sessao[]
   menstruacoes: Menstruacao[]
   diario: RegistroDiario[]
+  escalas?: AplicacaoEscala[]
+  documentos?: DocumentoEmitido[]
 }
 
 export type BlocoDoc =
@@ -152,11 +166,12 @@ function frequencia(datas: DiaISO[]): string {
   return 'irregular'
 }
 
-const med = (m: Medicacao) => [m.nome, m.dose, m.frequencia].filter(Boolean).join(' ') + (m.prescritor ? ` (prescrição: ${m.prescritor})` : '')
+const textoMedicacao = (m: Medicacao) => [m.nome, m.dose, m.frequencia].filter(Boolean).join(' ') + (m.prescritor ? ` (prescrição: ${m.prescritor})` : '')
 
 export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje: DiaISO): Documento {
   const { paciente: p } = dados
-  const tem = (x: Parte) => op.partes.includes(x)
+  const copia = op.finalidade === 'paciente'
+  const tem = (x: Parte) => op.partes.includes(x) && (copia || !PARTES_SO_DA_PACIENTE.includes(x))
   const noPeriodo = (d: DiaISO) => (!op.desde || d >= op.desde) && (!op.ate || d <= op.ate)
   const sessoes = dados.sessoes.filter((s) => noPeriodo(s.data)).sort((a, b) => (a.data < b.data ? -1 : 1))
   // Um registro por dia, como nos gráficos da tela: o da paciente vale e o da sessão completa o que faltar.
@@ -171,6 +186,11 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
   if (tem('identificacao')) {
     if (p.pronomes) ident.push(['Pronomes', p.pronomes])
     if (p.nascimento) ident.push(['Nascimento', `${formatarDia(p.nascimento)} (${idade(p.nascimento, hoje)} anos)`])
+    if (copia) {
+      if (p.genero) ident.push(['Gênero', p.genero])
+      if (p.contato) ident.push(['Contato', p.contato])
+      if (p.contatoEmergencia) ident.push(['Contato de emergência', p.contatoEmergencia])
+    }
   }
   if (op.destinatario.trim()) ident.push([op.finalidade === 'paciente' ? 'Solicitante' : 'Destinatário', op.destinatario.trim()])
   ident.push(['Finalidade', op.motivo.trim() || ROTULO_FINALIDADE[op.finalidade]])
@@ -200,6 +220,7 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
   }
 
   // 4. Análise: o texto do profissional e, se marcados, os dados que o sustentam
+  const med = (m: Medicacao) => textoMedicacao(m) + (copia && m.observacao ? ` (observação: ${m.observacao})` : '')
   const analise: BlocoDoc[] = []
   if (op.analise.trim()) for (const par of op.analise.trim().split(/\n\s*\n/)) analise.push({ tipo: 'paragrafo', texto: par.trim() })
   const emUso = dados.medicacoes.filter((m) => !m.fim || m.fim >= hoje)
@@ -257,6 +278,21 @@ export function montarRelatorio(dados: DadosRelatorio, op: OpcoesRelatorio, hoje
     })
   } else if (tem('sessoes') && sessoes.length) {
     secoes.push({ titulo: 'Sessões realizadas', blocos: [{ tipo: 'paragrafo', texto: sessoes.map((s) => formatarDia(s.data)).join(', ') + '.' }] })
+  }
+
+  const extras = [
+    tem('escalas') && secaoEscalas((dados.escalas ?? []).filter((e) => noPeriodo(e.data))),
+    tem('diario') &&
+      secaoDiario(
+        dados.diario.filter((d) => noPeriodo(d.data)),
+        dados.menstruacoes.filter((m) => noPeriodo(m.inicio)),
+      ),
+    tem('documentos') && secaoDocumentos((dados.documentos ?? []).filter((d) => noPeriodo(d.data))),
+  ]
+  for (const s of extras) if (s) secoes.push(s)
+  if (tem('encerramento') && p.encerramento) {
+    const { data, motivo, encaminhamento } = p.encerramento
+    secoes.push({ titulo: 'Encerramento', blocos: [{ tipo: 'campos', pares: [['Data', formatarDia(data)], ['Motivo', motivo], ...(encaminhamento ? [['Encaminhamento', encaminhamento] as [string, string]] : [])] }] })
   }
 
   // 5. Conclusão

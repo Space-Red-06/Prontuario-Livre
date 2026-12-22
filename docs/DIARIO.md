@@ -22,6 +22,7 @@ Serve para o registro diário prospectivo que o TDPM pede (pelo menos dois ciclo
 
 - O que ela registra aparece na faixa do diário, no **Registro do dia** (selo "Relato da paciente"), nos gráficos e nos sinais.
 - **Link vazou?** **Gerenciar** → **Encerrar convite** e gere outro. Os dias já recebidos ficam no prontuário.
+- **Encerrou o acompanhamento?** O convite é encerrado junto, na data do encerramento. Sem internet nessa hora, o app avisa no Resumo, na Ficha e em Ciclo e humor, e encerra na próxima vez que conectar. Para usar o diário de novo, reabra o acompanhamento na Ficha e gere outro convite.
 - **Trocou de celular?** Ela abre o link de novo. O histórico antigo fica no prontuário, não no celular novo.
 - **iPhone:** o diário instalado na Tela de Início não enxerga o do Safari. Ela precisa abrir o link (ou ler o QR) de dentro do app instalado.
 

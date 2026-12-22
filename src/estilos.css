@@ -377,7 +377,8 @@ a {
   scroll-margin: calc(var(--altura-topo, 4rem) + 3.5rem) 0 1rem;
 }
 
-/* Texto que ficou por salvar em outra tela: no topo da lista e do Resumo. */
+/* Texto que ficou por salvar em outra tela, e acompanhamento encerrado: no topo da lista e do Resumo. */
+.acompanhamento-encerrado,
 .textos-esperando {
   grid-column: 1 / -1;
   margin-bottom: 1rem;
@@ -389,6 +390,15 @@ a {
 }
 .textos-esperando p {
   margin: 0 0 0.5rem;
+}
+.acompanhamento-encerrado {
+  border-left-color: var(--borda);
+}
+.acompanhamento-encerrado:has(.aviso-texto) {
+  border-left-color: var(--aviso);
+}
+.acompanhamento-encerrado p {
+  margin: 0;
 }
 
 .aviso {

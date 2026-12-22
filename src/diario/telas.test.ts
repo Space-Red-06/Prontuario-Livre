@@ -56,10 +56,12 @@ beforeEach(async () => {
   vi.spyOn(Date, 'now').mockImplementation(() => agora() + adiantado)
   vi.stubGlobal('fetch', () => Promise.reject(new TypeError('sem internet')))
   vi.stubGlobal('confirm', () => true)
-  vi.stubGlobal('scrollTo', () => {})
+  // Promise, como no Chrome 150 em diante.
+  vi.stubGlobal('scrollTo', () => Promise.resolve())
   Element.prototype.scrollIntoView = function (this: Element) {
     rolouAte.push(this)
-  }
+    return Promise.resolve()
+  } as Element['scrollIntoView']
   rolouAte.length = 0
   document.body.innerHTML = '<div id="raiz"></div>'
   window.location.hash = ''

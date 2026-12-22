@@ -454,7 +454,7 @@ function Recebimentos({ dados }: { dados: DadosFinanceiros }) {
           <table className="tabela tabela-recebimentos">
             <thead>
               <tr>
-                <th>Data</th>
+                <th className="col-data">Data</th>
                 <th>Descrição</th>
                 <th className="col-forma">Forma</th>
                 <th className="num">Valor</th>
@@ -465,8 +465,9 @@ function Recebimentos({ dados }: { dados: DadosFinanceiros }) {
               {resumo.lancamentos.map((l: Lancamento) => (
                 <tr key={`${l.origemTipo}-${l.origem}`}>
                   {/* O ano já está escolhido acima da tabela; sem ele, o recibo cabe no celular. */}
-                  <td>{formatarDiaCurto(l.data)}</td>
+                  <td className="col-data">{formatarDiaCurto(l.data)}</td>
                   <td>
+                    <span className="data-junto txt-fraco">{formatarDiaCurto(l.data)}</span>
                     {l.descricao}
                     {l.forma && <span className="forma-junto txt-fraco">{ROTULO_FORMA[l.forma]}</span>}
                   </td>
@@ -482,7 +483,8 @@ function Recebimentos({ dados }: { dados: DadosFinanceiros }) {
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={2}>Total de {resumo.lancamentos.length === 1 ? '1 pagamento' : `${resumo.lancamentos.length} pagamentos`}</td>
+                <td className="col-data" />
+                <td>Total de {resumo.lancamentos.length === 1 ? '1 pagamento' : `${resumo.lancamentos.length} pagamentos`}</td>
                 <td className="col-forma" />
                 <td className="num">{formatarReais(resumo.recebidoCentavos)}</td>
                 <td />

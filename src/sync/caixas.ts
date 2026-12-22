@@ -8,8 +8,9 @@ import { caixaEncerrada, ClienteCaixa } from '../convite/caixa'
 import { decifrarDoConvite, gerarParConvite, gerarSegredoConvite, gerarTokenLeitura, hashDoToken, identidadeCaixa, importarPrivada } from '../convite/cripto'
 import { criarLinkConvite } from '../convite/link'
 import type { ConteudoCaixa, Modulo } from '../convite/tipos'
+import { hojeLocal } from '../domain/datas'
 import { APARELHO_SEM_ID, chaveIdDaMenstruacao, chaveIdDoDia, episodiosDoDiario, planejarMenstruacoes, registroDaEntrada, sanearEntrada } from '../domain/diarioPaciente'
-import type { Convite } from '../domain/tipos'
+import type { Convite, Paciente } from '../domain/tipos'
 
 /**
  * Lado da psicóloga do diário da paciente: cria e encerra convites e recebe o que chegou nas caixas.
@@ -33,6 +34,11 @@ export function conviteAtivo(cofre: Cofre, pacienteId: string): Item<Convite> | 
     .listar('convite')
     .filter((c) => c.dados.pacienteId === pacienteId && c.dados.status === 'ativo')
     .sort((a, b) => (a.dados.criadoEm < b.dados.criadoEm ? 1 : -1))[0]
+}
+
+/** O acompanhamento já acabou (encerrado com data de hoje ou anterior)? Aí o convite do diário acaba junto. */
+export function acompanhamentoAcabou(p: Paciente | undefined, hoje = hojeLocal()): boolean {
+  return p?.status === 'encerrada' && (p.encerramento?.data ?? hoje) <= hoje
 }
 
 /** Gera o convite: cria a caixa no relay e guarda segredo e chave privada no cofre. Encerra o anterior. */
@@ -99,7 +105,7 @@ export async function encerrarConvite(cofre: Cofre, item: Item<Convite>, buscar?
 }
 
 /**
- * Encerra todos os convites ativos da paciente, antes de excluir o cadastro. Sem isso, o token que apaga a
+ * Encerra todos os convites ativos da paciente, ao encerrar o acompanhamento ou excluir o cadastro. Sem isso, o token que apaga a
  * caixa some com o convite, e o celular da paciente continua mandando registros que ninguém mais lê.
  */
 export async function encerrarConvitesDaPaciente(cofre: Cofre, pacienteId: string, buscar?: typeof fetch): Promise<void> {
@@ -202,8 +208,24 @@ const emAndamento = new WeakMap<Cofre, Promise<ResultadoDiarios>>()
 async function receberAgora(cofre: Cofre, buscar?: typeof fetch): Promise<ResultadoDiarios> {
   const resultado: ResultadoDiarios = { recebidos: 0, ilegiveis: 0, semCaixa: [], relogioAtrasado: [] }
   const ativos = cofre.listar('convite').filter((c) => c.dados.status === 'ativo')
-  for (const item of ativos) await receberConvite(cofre, item, resultado, buscar)
+  for (const item of ativos) {
+    if (acompanhamentoAcabou(cofre.obter(item.dados.pacienteId, 'paciente')?.dados)) await encerrarComAPaciente(cofre, item, resultado, buscar)
+    else await receberConvite(cofre, item, resultado, buscar)
+  }
   return resultado
+}
+
+/**
+ * A Ficha encerra o convite junto com o acompanhamento, mas sem internet ele continua ativo. A busca
+ * automática termina o serviço aqui, em qualquer aparelho pareado.
+ */
+async function encerrarComAPaciente(cofre: Cofre, item: Item<Convite>, resultado: ResultadoDiarios, buscar?: typeof fetch): Promise<void> {
+  try {
+    await encerrarConvite(cofre, item, buscar)
+  } catch (e) {
+    if (!(e instanceof Error && e.message === AVISO_RELOGIO)) throw e
+    resultado.relogioAtrasado.push(item.id)
+  }
 }
 
 async function receberConvite(cofre: Cofre, item: Item<Convite>, resultado: ResultadoDiarios, buscar?: typeof fetch): Promise<void> {

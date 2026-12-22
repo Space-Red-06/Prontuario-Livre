@@ -356,8 +356,22 @@
 }
 
 /* Recebimentos: no celular a forma vai para baixo da descrição, para o valor e o recibo ficarem à vista. */
-.forma-junto {
+.forma-junto,
+.data-junto {
   display: none;
+}
+
+/* No mais estreito (320 px, ou texto ampliado), a data também vai para junto da descrição. */
+.tabela-rolagem:has(> .tabela-recebimentos) {
+  container-type: inline-size;
+}
+@container (max-width: 17.5rem) {
+  .tabela-recebimentos .col-data {
+    display: none;
+  }
+  .tabela-recebimentos .data-junto {
+    display: block;
+  }
 }
 
 .caixa-recibo {
@@ -375,7 +389,8 @@
   .tabela-recebimentos :is(th, td) {
     padding-inline: 0.3rem;
   }
-  .tabela-recebimentos :is(td:nth-child(2), tfoot td:first-child) {
+  .tabela-recebimentos td:nth-child(2) {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
