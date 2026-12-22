@@ -15,4 +15,11 @@ describe('CSS', () => {
     const sem = readFileSync(arquivo, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     expect(sem.split('{').length).toBe(sem.split('}').length)
   })
+
+  // A largura da janela em px não muda quando o texto aumenta: a coluna que cabia passa a ser cortada.
+  it.each(arquivosCss(new URL('.', import.meta.url).pathname))('%s não muda colunas de tabela pela largura da janela', (arquivo) => {
+    const sem = readFileSync(arquivo, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const blocos = [...sem.matchAll(/@media[^{]*width[^{]*\{((?:[^{}]*\{[^{}]*\})*)/g)].map((m) => m[1])
+    expect(blocos.filter((b) => /\.tabela-|\.col-/.test(b))).toEqual([])
+  })
 })
