@@ -138,10 +138,12 @@ beforeEach(async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.stubGlobal('confirm', (t: string) => (perguntas.push(t), resposta))
   vi.stubGlobal('alert', (t: string) => perguntas.push(t))
-  vi.stubGlobal('scrollTo', () => {})
+  // Promise, como no Chrome 150 em diante.
+  vi.stubGlobal('scrollTo', () => Promise.resolve())
   Element.prototype.scrollIntoView = function (this: Element) {
     rolouAte.push(this)
-  }
+    return Promise.resolve()
+  } as Element['scrollIntoView']
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.open = true
   }
