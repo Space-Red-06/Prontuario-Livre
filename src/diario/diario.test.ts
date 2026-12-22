@@ -19,7 +19,7 @@ import type { Paciente } from '../domain/tipos'
 import { configurarRelay, sincronizar } from '../sync/sincronizar'
 import { encerrarConvitesDaPaciente, conviteAtivo, criarConvite, encerrarConvite, linkDoConvite, receberDiarios } from '../sync/caixas'
 import { VERSAO_TERMO } from '../convite/termo'
-import { Aparelho, diasParaCsv, ErroPin } from './nucleo'
+import { Aparelho, diasParaCsv, ErroPin, type ConfigDiario } from './nucleo'
 import { diaAoVirar } from './util'
 
 const externo = process.env.RELAY_EXTERNO
@@ -212,6 +212,25 @@ describe('diário da paciente de ponta a ponta', () => {
     expect(await diario.enviar()).toBe('enviado')
     expect((await receberDiarios(cofre)).recebidos).toBe(2)
     expect(cofre.obter(await cofre.idDeterministico(chaveIdDoDia(pacienteId, '2026-12-09')), 'diario')?.dados.ansioso).toBe(2)
+  })
+
+  it('refazer o envio do aceite não troca a versão do termo que a paciente leu', async () => {
+    const { cofre, convite, dados } = await cenario()
+    const nomeBanco = `pac-${n++}`
+    const relogio = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 24 * 3600_000)
+    try {
+      const antigo = new Aparelho({ nomeBanco, ...rapido })
+      await antigo.aceitar(dados, null)
+      // Diário aceito antes da versão 3: a configuração não tem a versão.
+      const { versaoTermo: _, ...config } = (await antigo.db.meta.get('config'))!.valor as ConfigDiario
+      await antigo.db.meta.put({ chave: 'config', valor: config })
+    } finally {
+      relogio.mockRestore()
+    }
+    const diario = await new Aparelho({ nomeBanco, ...rapido }).abrir()
+    expect(await diario.enviar()).toBe('enviado')
+    await receberDiarios(cofre)
+    expect(cofre.obter(convite.id, 'convite')?.dados.consentimento?.versao).toBe(2)
   })
 
   it('a data acertada com o diário aberto também destrava o envio', async () => {

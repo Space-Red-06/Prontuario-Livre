@@ -321,7 +321,7 @@ npm run desktop:dev  # programa de desktop (precisa do Rust e, no Linux, do WebK
 - Dados de saúde são **dados sensíveis**, e quem atende é a **controladora**.
 - Se o servidor fica na conta de outra pessoa, ela passa a tratar metadados das suas pacientes (IP e horários). O mais limpo é **cada profissional publicar na própria conta** ([como publicar](#publicar-na-cloudflare-grátis-uns-15-minutos)).
 - Ative a verificação em duas etapas na Cloudflare e no GitHub.
-- O CFP exige guardar o prontuário por pelo menos 5 anos: encerrar uma paciente não apaga nada.
+- O prontuário deve ser guardado por no mínimo 20 anos a partir do último registro ([Lei 13.787/2018, art. 6º](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13787.htm)): encerrar uma paciente não apaga nada.
 - Ao parar de sincronizar: **Sincronização** → **Apagar os dados deste cofre no servidor**.
 - Dúvidas de contrato ou transferência internacional: procure um advogado ou o seu CRP.
 - O app tranca sozinho depois de 10 minutos sem uso. A anotação que estava pela metade fica cifrada neste aparelho e volta depois da senha.

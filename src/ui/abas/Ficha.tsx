@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { interpretarMenstrua, respostasDe } from '../../domain/cadastro'
 import { hojeLocal } from '../../domain/datas'
+import { PRAZO_GUARDA } from '../../domain/guarda'
 import { formatarWhatsApp, numeroWhatsApp } from '../../domain/lembrete'
 import { TIPOS_DA_PACIENTE, type Alerta, type Alergia, type Menstrua, type Paciente } from '../../domain/tipos'
 import { CamposCiclo, CampoGenero, CampoPronomes } from '../CamposCadastro'
@@ -317,7 +318,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               Encerrado em <Dia dia={paciente.encerramento.data} />: {paciente.encerramento.motivo}
               {paciente.encerramento.encaminhamento && ` · Encaminhamento: ${paciente.encerramento.encaminhamento}`}
             </p>
-            <p className="txt-fraco nota">O prontuário fica guardado por pelo menos 5 anos a partir do encerramento.</p>
+            <p className="txt-fraco nota">O prontuário continua guardado. O prazo é de {PRAZO_GUARDA}.</p>
             <p className="nota">
               Para mandar um relatório ao novo profissional ou o arquivo de transferência ao novo psicólogo, use{' '}
               <button type="button" className="botao-link" onClick={() => ir(`/paciente/${pacienteId}/encaminhar`)}>
@@ -358,7 +359,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
 
       <Secao titulo="Excluir paciente">
         <p className="txt-fraco nota">
-          O CFP exige guardar o prontuário por pelo menos 5 anos. Use a exclusão só para registros criados por engano ou para a paciente de exemplo.
+          O prontuário deve ser guardado por {PRAZO_GUARDA}. Use a exclusão só para registros criados por engano ou para a paciente de exemplo.
         </p>
         <button
           type="button"

@@ -46,8 +46,12 @@ export interface ConfigDiario extends DadosConvite {
   caixaId: string
   escrita: string
   aceitoEm: string
+  /** Versão do termo no aceite. Falta nos diários aceitos antes da versão 3. */
+  versaoTermo?: number
   aparelho: string
 }
+
+export const versaoAceita = (c: Pick<ConfigDiario, 'versaoTermo'>): number => c.versaoTermo ?? 2
 
 export type ProtecaoChave = { tipo: 'pin'; embrulho: ChaveEmbrulhada } | { tipo: 'sem-pin'; chave: string }
 
@@ -103,7 +107,7 @@ export class Aparelho {
     const protecao: ProtecaoChave = pin
       ? { tipo: 'pin', embrulho: await embrulharChave(bruta, pin, this.opcoes.iteracoes ?? ITERACOES_PBKDF2) }
       : { tipo: 'sem-pin', chave: paraBase64Url(bruta) }
-    const config: ConfigDiario = { ...convite, caixaId, escrita, aceitoEm: new Date().toISOString(), aparelho: paraBase64Url(bytesAleatorios(6)) }
+    const config: ConfigDiario = { ...convite, caixaId, escrita, aceitoEm: new Date().toISOString(), versaoTermo: VERSAO_TERMO, aparelho: paraBase64Url(bytesAleatorios(6)) }
     await this.db.transaction('rw', this.db.meta, async () => {
       await this.db.meta.put({ chave: META_CONFIG, valor: config })
       await this.db.meta.put({ chave: META_CHAVE, valor: protecao })
@@ -203,7 +207,7 @@ export class Diario {
       await this.enfileirar(await idDoDiaNaCaixa(this.config.segredo, data), entrada, hlc)
     }
     if (fila.includes(ID_CONSENTIMENTO)) {
-      await this.enfileirar(ID_CONSENTIMENTO, { tipo: 'consentimento', versao: VERSAO_TERMO, aceitoEm: this.config.aceitoEm, modulos: this.config.modulos })
+      await this.enfileirar(ID_CONSENTIMENTO, { tipo: 'consentimento', versao: versaoAceita(this.config), aceitoEm: this.config.aceitoEm, modulos: this.config.modulos })
     }
     // O que sobrou na fila com horário adiantado não dá para refazer (está cifrado para a psicóloga) e
     // travaria todos os envios: sai da fila.

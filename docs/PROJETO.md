@@ -79,7 +79,7 @@ Fases e sinais nunca são gravados: são recalculados dos dados brutos.
 
 - Dados de saúde são sensíveis; base legal típica é a tutela da saúde por profissional de saúde (LGPD art. 11, II, f). Termo de consentimento para o diário da paciente é boa prática.
 - Resolução CFP 01/2009: registro documental obrigatório. A [Resolução CFP 5/2025](https://abmes.org.br/arquivos/legislacoes/Resolucao-cfp-005-2025-02-03.pdf) resume: prontuário eletrônico permitido com LGPD e Resoluções 10/2005 e 01/2009; acesso irrestrito da paciente ao prontuário; o que não pode ser compartilhado vai para registro à parte.
-- Guarda mínima de 5 anos e descarte ilegível ([FAQ do CFP](https://site.cfp.org.br/faq/como-devo-fazer-guarda-e-descarte-de-documentos-utilizados-no-atendimento/)).
+- Guarda do prontuário por no mínimo 20 anos a partir do último registro ([Lei 13.787/2018, art. 6º](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13787.htm), que inclui o eletrônico no § 5º; o [manual do CFP de 2025](https://site.cfp.org.br/wp-content/uploads/2025/11/Manual_Orientativo.pdf), p. 21 e 41, cita a lei para prontuários de saúde e deixa os 5 anos da Res. CFP 01/2009 para o registro documental). O texto usado no app fica em `src/domain/guarda.ts`. Descarte ilegível ([FAQ do CFP](https://site.cfp.org.br/faq/como-devo-fazer-guarda-e-descarte-de-documentos-utilizados-no-atendimento/)).
 
 ## Roteiro
 

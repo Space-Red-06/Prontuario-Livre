@@ -7,6 +7,7 @@ import { useProfissional } from '../financeiro/dados'
 import { SeusDados } from '../financeiro/SeusDados'
 import { criarTransferencia } from '../../cofre/transferencia'
 import { hojeLocal } from '../../domain/datas'
+import { PRAZO_GUARDA } from '../../domain/guarda'
 import { TIPOS_DA_PACIENTE, type Paciente, type DocumentoEmitido, type Registro } from '../../domain/tipos'
 import {
   DESCRICAO_FINALIDADE,
@@ -347,7 +348,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
               Baixar arquivo de transferência
             </button>
           </div>
-          <p className="nota txt-fraco">Depois da transferência, o seu prontuário continua guardado por 5 anos (Res. CFP 01/2009).</p>
+          <p className="nota txt-fraco">Depois da transferência, continue guardando o seu prontuário por {PRAZO_GUARDA}.</p>
         </Secao>
       )}
 

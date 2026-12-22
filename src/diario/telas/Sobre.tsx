@@ -3,9 +3,9 @@
 
 import { useEffect, useState } from 'react'
 import type { DadosConvite } from '../../convite/link'
-import { rotulosModulos } from '../../convite/termo'
+import { mudancasDoTermo, rotulosModulos } from '../../convite/termo'
 import { formatarDia } from '../../domain/datas'
-import { diasParaCsv, type Diario } from '../nucleo'
+import { diasParaCsv, versaoAceita, type Diario } from '../nucleo'
 import { AvisoCrise } from '../componentes'
 import { baixar, quando } from '../util'
 import { Termo } from './BoasVindas'
@@ -15,6 +15,7 @@ import { URL_CODIGO, URL_LICENCA } from '../../ui/Sobre'
 export function Sobre({ diario, conviteNovo, aoDescartarConvite, aoSair }: { diario: Diario; conviteNovo: DadosConvite | null; aoDescartarConvite: () => void; aoSair: () => void }) {
   const c = diario.config
   const quem = c.nomeProfissional || 'quem acompanha você'
+  const mudancas = mudancasDoTermo(versaoAceita(c))
   const [pendentes, setPendentes] = useState<number | null>(null)
   const [ultimo, setUltimo] = useState<string | undefined>()
   const [encerrado, setEncerrado] = useState(false)
@@ -103,10 +104,20 @@ export function Sobre({ diario, conviteNovo, aoDescartarConvite, aoSair }: { dia
         <Instalar />
       </section>
 
+      {mudancas.length > 0 && (
+        <section className="d-cartao" aria-label="Mudança no termo">
+          <h2>O termo mudou depois do seu aceite</h2>
+          {mudancas.map((m) => (
+            <p key={m}>{m}</p>
+          ))}
+          <p>Se não concordar, fale com {quem} ou saia do diário, no fim desta página.</p>
+        </section>
+      )}
+
       <details className="d-cartao d-recolhivel">
-        <summary>Termo que você aceitou</summary>
+        <summary>{mudancas.length > 0 ? 'Termo atual' : 'Termo que você aceitou'}</summary>
         <div className="d-recolhivel-corpo">
-          <p className="d-fraco">Aceito em {new Date(c.aceitoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.</p>
+          <p className="d-fraco">{mudancas.length > 0 ? 'Versão anterior aceita' : 'Aceito'} em {new Date(c.aceitoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.</p>
           <Termo convite={c} />
         </div>
       </details>
