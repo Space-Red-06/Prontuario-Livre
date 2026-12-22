@@ -663,7 +663,7 @@ export function Importar({ pacienteId }: { pacienteId?: string }) {
       {etapa === 'feito' && resultado && (
         <>
           <p className="ok-texto">{resultado.texto}</p>
-          <p className="nota">O arquivo original não fica guardado no app. Guarde o papel ou o arquivo pelo prazo do prontuário (20 anos, Lei 13.787/2018).</p>
+          <p className="nota">O arquivo original não fica guardado no app. Guarde o papel ou o arquivo pelo prazo do prontuário (5 anos, Res. CFP 01/2009).</p>
           <div className="acoes">
             <button type="button" className="botao" onClick={() => ir(`/paciente/${resultado.pid}/sessoes`)}>
               Ver sessões

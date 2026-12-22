@@ -317,7 +317,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
               Encerrado em <Dia dia={paciente.encerramento.data} />: {paciente.encerramento.motivo}
               {paciente.encerramento.encaminhamento && ` · Encaminhamento: ${paciente.encerramento.encaminhamento}`}
             </p>
-            <p className="txt-fraco nota">O prontuário fica guardado. O prazo de guarda é de 20 anos a partir do último registro (Lei 13.787/2018).</p>
+            <p className="txt-fraco nota">O prontuário fica guardado por pelo menos 5 anos a partir do encerramento.</p>
             <p className="nota">
               Para mandar um relatório ao novo profissional ou o arquivo de transferência ao novo psicólogo, use{' '}
               <button type="button" className="botao-link" onClick={() => ir(`/paciente/${pacienteId}/encaminhar`)}>
@@ -358,7 +358,7 @@ export function Ficha({ pacienteId, paciente }: { pacienteId: string; paciente: 
 
       <Secao titulo="Excluir paciente">
         <p className="txt-fraco nota">
-          O prontuário deve ser guardado por 20 anos a partir do último registro (Lei 13.787/2018). Use a exclusão só para registros criados por engano ou para a paciente de exemplo.
+          O CFP exige guardar o prontuário por pelo menos 5 anos. Use a exclusão só para registros criados por engano ou para a paciente de exemplo.
         </p>
         <button
           type="button"

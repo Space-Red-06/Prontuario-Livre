@@ -347,7 +347,7 @@ export function Encaminhar({ pacienteId, paciente }: { pacienteId: string; pacie
               Baixar arquivo de transferência
             </button>
           </div>
-          <p className="nota txt-fraco">Depois da transferência, continue guardando o seu prontuário: o prazo é de 20 anos a partir do último registro (Lei 13.787/2018).</p>
+          <p className="nota txt-fraco">Depois da transferência, o seu prontuário continua guardado por 5 anos (Res. CFP 01/2009).</p>
         </Secao>
       )}
 
