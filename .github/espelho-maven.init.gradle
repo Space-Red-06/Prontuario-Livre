@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Space-Red-06 e colaboradores
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// O Maven Central limita os pedidos por IP e responde 429 aos runners do GitHub, que dividem IPs com todo mundo.
+// O espelho dele no Google vem primeiro; o que faltar lá continua vindo dos repositórios de sempre.
+def espelho = { it.maven { name = 'espelhoMavenCentral'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+
+// Plugins: o portal do Gradle repassa ao Maven Central o que não hospeda.
+beforeSettings { ajustes ->
+    espelho(ajustes.pluginManagement.repositories)
+    ajustes.pluginManagement.repositories.gradlePluginPortal()
+}
+
+beforeProject { projeto ->
+    espelho(projeto.buildscript.repositories)
+    espelho(projeto.repositories)
+}
