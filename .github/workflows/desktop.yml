@@ -106,8 +106,9 @@ jobs:
 
   android:
     # Espera os instaladores para anexar o APK ao mesmo rascunho de Release, mesmo se algum deles falhar.
+    # Com !cancelled(), cancelar a execução para o APK também.
     needs: instaladores
-    if: ${{ always() && (github.event_name == 'push' || inputs.incluir_android || inputs.somente_android) }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.incluir_android || inputs.somente_android) }}
     runs-on: ubuntu-latest
     env:
       NDK_VERSAO: '27.2.12479018'
@@ -156,6 +157,11 @@ jobs:
 
       - run: npm ci
 
+      - name: Espelho do Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/espelho-maven.init.gradle ~/.gradle/init.d/
+
       - name: Gerar o projeto Android
         run: |
           npx tauri android init --ci --skip-targets-install
@@ -165,7 +171,7 @@ jobs:
       - name: Gerar o APK
         env:
           VITE_ENDERECO_APP: ${{ vars.ENDERECO_APP }}
-        # O Maven Central às vezes responde 429 (muitas requisições) aos runners do GitHub: tenta de novo.
+        # Falha de rede ao baixar bibliotecas: tenta de novo (o que já baixou fica guardado).
         run: |
           for tentativa in 1 2 3; do
             npx tauri android build --apk --target aarch64 armv7 && exit 0

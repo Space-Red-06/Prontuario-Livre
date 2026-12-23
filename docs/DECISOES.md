@@ -54,3 +54,10 @@ O conserto foi pedido; aqui ficam as escolhas de como fazer.
 | Em Recebimentos, com o cartão muito estreito, o valor fica numa linha embaixo da descrição. | Com o texto a 125% ou mais, descrição, valor e recibo lado a lado não cabem no celular. | Tirar o bloco `@container (max-width: 16.5rem)` de `financeiro.css`. |
 | Em celulares de até uns 375 px, a data de Recebimentos fica acima da descrição já no tamanho normal. | Com um total alto, a coluna da descrição partia palavras. | Voltar o limite de `20.5rem` para `17.5rem`, em `financeiro.css`. |
 | Em Por paciente, a contagem de sessões some pela largura do cartão, e não da janela. | A mesma causa cortava o valor no celular deitado com texto ampliado. | Voltar para `@media (max-width: 599px)`, em `financeiro.css`. |
+
+## Depois da 0.1.4: montagem do APK no GitHub (PR 36)
+
+| O que mudou | Motivo | Como desfazer |
+|---|---|---|
+| O APK baixa as bibliotecas do espelho do Maven Central no Google antes do próprio Maven Central. | O Maven Central limita os pedidos por IP e recusou (429) as três tentativas da v0.1.4: os runners do GitHub dividem IPs. | Tirar o passo "Espelho do Maven Central" de `desktop.yml` e apagar `.github/espelho-maven.init.gradle`. |
+| Cancelar a execução do Desktop para também o APK. | Na v0.1.4, o APK começou depois do cancelamento. | Trocar `!cancelled()` por `always()`, em `desktop.yml`. |
